@@ -102,6 +102,7 @@ import com.streamtube.app.data.model.VideoItem
 import com.streamtube.app.player.PlayerManager
 import com.streamtube.app.player.PlayerState
 import com.streamtube.app.ui.LocalAccount
+import com.streamtube.app.ui.FocusSurface
 import com.streamtube.app.ui.LocalActions
 import com.streamtube.app.ui.components.localWatchLaterClick
 import com.streamtube.app.ui.components.rememberWatchLaterAction
@@ -119,6 +120,7 @@ import com.streamtube.app.ui.components.VideoCardSkeleton
 import com.streamtube.app.ui.components.rememberBranding
 import com.streamtube.app.ui.components.rememberRichText
 import com.streamtube.app.ui.components.shimmer
+import com.streamtube.app.ui.focusClickable
 import com.streamtube.app.ui.theme.StreamTubeTheme
 import com.streamtube.app.util.Format
 
@@ -311,7 +313,7 @@ private fun ActionPill(
     val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else extra.chip, label = "pillBg")
     Row(
         modifier = modifier.height(PillHeight).alpha(if (enabled) 1f else 0.38f).clip(RoundedCornerShape(PillHeight / 2)).background(bg)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+            .focusClickable(RoundedCornerShape(PillHeight / 2), enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -365,7 +367,7 @@ private fun GlowBox(active: Boolean, shape: androidx.compose.ui.graphics.Shape, 
 
 @Composable
 private fun CommentsTeaser(count: String?, first: com.streamtube.app.data.innertube.WebComment?, loading: Boolean, disabled: Boolean, onClick: () -> Unit) {
-    Surface(
+    FocusSurface(
         onClick = onClick, enabled = !disabled, shape = RoundedCornerShape(12.dp), color = StreamTubeTheme.extra.chip,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
