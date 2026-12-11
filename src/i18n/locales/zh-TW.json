@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "離開影片頁面或關閉其分頁後繼續在迷你播放器中播放。關閉：停止播放。",
   "No comments yet": "還沒有留言",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "瀏覽器工作階段已過期，你觀看的影片不會記入 YouTube 觀看記錄",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}：YouTube 不再接受這個瀏覽器工作階段，在這裡觀看的影片不會記入 YouTube 觀看記錄。請重新連結"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}：YouTube 不再接受這個瀏覽器工作階段，在這裡觀看的影片不會記入 YouTube 觀看記錄。請重新連結",
+  "In your browser": "在瀏覽器中",
+  "One sign-in, then every channel this Google account owns is listed": "登入一次，此 Google 帳戶的所有頻道都會列出",
+  "With a TV code": "使用 TV 代碼",
+  "No browser needed; signs in as a single channel": "無需瀏覽器；以單一頻道登入",
+  "Use a TV code instead": "改用 TV 代碼",
+  "Sign in in your browser instead": "改用瀏覽器登入",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "在瀏覽器中登入，即可使用此 Google 帳戶的所有頻道、訂閱、播放清單和觀看記錄 · 或使用 TV 代碼，僅在此裝置登入",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "在 Firefox 中登入 YouTube。若那裡已登入，會自動連線——無需密碼，也不會開啟新視窗。",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "在開啟的 {0} 視窗中登入 YouTube，完成後關閉該視窗。",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "在 Stream Tube 中觀看的影片會記入 YouTube 觀看記錄，手機和電視可從上次的位置繼續播放。Stream Tube 只讀取你自己 Firefox 設定檔中的 YouTube Cookie；你的分頁和登入狀態不受影響。",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "已連結為 {0}。此帳戶的每個頻道一點即到，觀看的影片記入該頻道的歷史記錄",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "已登入為 {0}。訂閱、播放清單和喜歡屬於此帳戶；在瀏覽器中登入可在其所有頻道之間切換",
+  "Couldn't switch to {0}": "無法切換至 {0}",
+  "Switched to {0}": "已切換至 {0}",
+  "No channels listed yet": "尚未列出頻道"
 }

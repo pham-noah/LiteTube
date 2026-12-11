@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "Video səhifəsindən çıxdıqdan və ya onun vərəqini bağladıqdan sonra mini pleyerdə oxutmağa davam et. Söndürülüb: oxutmanı dayandır.",
   "No comments yet": "Hələ şərh yoxdur",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "Brauzer sessiyasının vaxtı bitdi, ona görə izlədiyiniz videolar YouTube tarixçənizə düşmür",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube bu brauzer sessiyasını artıq qəbul etmir, ona görə burada izlədiyiniz videolar YouTube tarixçənizə düşmür. Yenidən qoşun"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube bu brauzer sessiyasını artıq qəbul etmir, ona görə burada izlədiyiniz videolar YouTube tarixçənizə düşmür. Yenidən qoşun",
+  "In your browser": "Brauzerinizdə",
+  "One sign-in, then every channel this Google account owns is listed": "Bir dəfə daxil olun, bu Google hesabının bütün kanalları siyahıda görünür",
+  "With a TV code": "TV kodu ilə",
+  "No browser needed; signs in as a single channel": "Brauzer lazım deyil; tək kanal kimi daxil olur",
+  "Use a TV code instead": "Əvəzində TV kodu istifadə et",
+  "Sign in in your browser instead": "Əvəzində brauzerdə daxil ol",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "Google hesabının bütün kanalları, abunəliklərin, pleylistlərin və tarixçən üçün brauzerdə daxil ol · ya da yalnız bu cihazda giriş üçün TV kodu istifadə et",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "Firefox-da YouTube-a daxil ol. Əgər orada artıq daxil olmusansa, bağlantı özü qurulur — şifrə yox, yeni pəncərə yox.",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "Açılan {0} pəncərəsində YouTube-a daxil ol. Bitirdikdə həmin pəncərəni bağla.",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "Stream Tube-da izlədiyin videolar YouTube tarixçənə düşür, telefonun və televizorun dayandığın yerdən davam edir. Stream Tube yalnız öz Firefox profilinin YouTube kukilərini oxuyur; tabların və hesabların toxunulmaz qalır.",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "{0} kimi qoşulub. Bu hesabın hər kanalı bir kliklə, videolar həmin kanalın tarixçəsinə düşür",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "{0} kimi daxil olunub. Abunəliklər, pleylistlər və bəyənmələr bu hesaba aiddir; bütün kanalları arasında keçid üçün brauzerdə daxil ol",
+  "Couldn't switch to {0}": "{0} kanalına keçmək mümkün olmadı",
+  "Switched to {0}": "{0} kanalına keçildi",
+  "No channels listed yet": "Hələ kanal yoxdur"
 }

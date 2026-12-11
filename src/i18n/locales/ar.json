@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "متابعة التشغيل في المشغّل المصغّر بعد مغادرة صفحة الفيديو أو إغلاق علامة تبويبه. إيقاف: إيقاف التشغيل.",
   "No comments yet": "لا توجد تعليقات بعد",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "انتهت صلاحية جلسة المتصفح، لذا لا تصل الفيديوهات التي تشاهدها إلى سجل YouTube",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: لم يعد YouTube يقبل جلسة المتصفح هذه، لذا لا تصل الفيديوهات التي تشاهدها هنا إلى سجل YouTube. اربطها مجدداً"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: لم يعد YouTube يقبل جلسة المتصفح هذه، لذا لا تصل الفيديوهات التي تشاهدها هنا إلى سجل YouTube. اربطها مجدداً",
+  "In your browser": "في متصفحك",
+  "One sign-in, then every channel this Google account owns is listed": "تسجيل دخول واحد، ثم تظهر كل قنوات حساب Google هذا في القائمة",
+  "With a TV code": "برمز التلفزيون",
+  "No browser needed; signs in as a single channel": "لا حاجة إلى متصفح؛ يسجّل الدخول بقناة واحدة",
+  "Use a TV code instead": "استخدام رمز التلفزيون بدلاً من ذلك",
+  "Sign in in your browser instead": "تسجيل الدخول في متصفحك بدلاً من ذلك",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "سجّل الدخول في متصفحك لتحصل على كل قنوات حساب Google واشتراكاتك وقوائم التشغيل وسجل المشاهدة · أو استخدم رمز التلفزيون لتسجيل الدخول على هذا الجهاز فقط",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "سجّل الدخول إلى YouTube في Firefox. إن كنت مسجّلاً هناك بالفعل فسيتم الاتصال تلقائيًا — دون كلمة مرور أو نافذة جديدة.",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "سجّل الدخول إلى YouTube في نافذة {0} التي فُتحت. عند الانتهاء أغلق تلك النافذة.",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "تظهر الفيديوهات التي تشاهدها في Stream Tube في سجل YouTube لديك، ويكمل هاتفك وتلفازك من حيث توقفت. لا يقرأ Stream Tube إلا ملفات تعريف ارتباط YouTube من ملف Firefox الشخصي الخاص بك؛ وتبويباتك وحساباتك المسجّلة تبقى كما هي.",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "متصل باسم {0}. كل قناة في هذا الحساب على بعد نقرة، والفيديوهات تُسجَّل في سجل تلك القناة",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "تم تسجيل الدخول باسم {0}. الاشتراكات وقوائم التشغيل والإعجابات تتبع هذا الحساب؛ سجّل الدخول في متصفح للتنقل بين كل قنواته",
+  "Couldn't switch to {0}": "تعذّر التبديل إلى {0}",
+  "Switched to {0}": "تم التبديل إلى {0}",
+  "No channels listed yet": "لا توجد قنوات بعد"
 }

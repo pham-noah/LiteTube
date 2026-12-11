@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "動画ページを離れたりタブを閉じた後もミニプレーヤーで再生を続けます。オフ：再生を停止します。",
   "No comments yet": "まだコメントはありません",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "ブラウザのセッションの有効期限が切れたため、視聴した動画が YouTube の履歴に記録されません",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube がこのブラウザのセッションを受け付けなくなったため、ここで視聴した動画が YouTube の履歴に記録されません。もう一度接続してください"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube がこのブラウザのセッションを受け付けなくなったため、ここで視聴した動画が YouTube の履歴に記録されません。もう一度接続してください",
+  "In your browser": "ブラウザで",
+  "One sign-in, then every channel this Google account owns is listed": "一度サインインすれば、この Google アカウントのすべてのチャンネルが一覧に並びます",
+  "With a TV code": "TV のコードで",
+  "No browser needed; signs in as a single channel": "ブラウザ不要。1 つのチャンネルとしてサインインします",
+  "Use a TV code instead": "代わりに TV のコードを使う",
+  "Sign in in your browser instead": "代わりにブラウザでサインイン",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "ブラウザでサインインすると、Google アカウントのすべてのチャンネル、登録チャンネル、再生リスト、視聴履歴が使えます · TV のコードならこの端末だけにサインインします",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "Firefox で YouTube にサインインしてください。すでにサインイン済みなら自動で接続します — パスワードも新しいウィンドウも不要です。",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "開いた {0} のウィンドウで YouTube にサインインしてください。終わったらそのウィンドウを閉じてください。",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "Stream Tube で見た動画は YouTube の視聴履歴に入り、スマートフォンやテレビは続きから再生できます。Firefox のご自身のプロファイルの YouTube Cookie だけを読み取り、タブやサインインには触れません。",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "{0} として接続中。このアカウントのすべてのチャンネルにワンクリックで切り替えられ、再生した動画はそのチャンネルの履歴に入ります",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "{0} としてサインイン中。登録チャンネル、再生リスト、高評価はこのアカウントのものになります。すべてのチャンネルを切り替えるにはブラウザでサインインしてください",
+  "Couldn't switch to {0}": "{0} に切り替えられませんでした",
+  "Switched to {0}": "{0} に切り替えました",
+  "No channels listed yet": "チャンネルがまだありません"
 }

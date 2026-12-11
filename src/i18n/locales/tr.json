@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "Video sayfasından ayrıldıktan veya sekmesini kapattıktan sonra mini oynatıcıda oynatmaya devam et. Kapalı: oynatmayı durdur.",
   "No comments yet": "Henüz yorum yok",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "Tarayıcı oturumunuzun süresi doldu, bu yüzden izlediğiniz videolar YouTube geçmişinize eklenmiyor",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube bu tarayıcı oturumunu artık kabul etmiyor, bu yüzden burada izlediğiniz videolar YouTube geçmişinize eklenmiyor. Yeniden bağlayın"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube bu tarayıcı oturumunu artık kabul etmiyor, bu yüzden burada izlediğiniz videolar YouTube geçmişinize eklenmiyor. Yeniden bağlayın",
+  "In your browser": "Tarayıcınızda",
+  "One sign-in, then every channel this Google account owns is listed": "Tek seferde giriş, bu Google hesabının tüm kanalları listede",
+  "With a TV code": "TV koduyla",
+  "No browser needed; signs in as a single channel": "Tarayıcı gerekmez; tek bir kanal olarak giriş yapar",
+  "Use a TV code instead": "Bunun yerine TV kodu kullan",
+  "Sign in in your browser instead": "Bunun yerine tarayıcıda giriş yap",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "Google hesabının tüm kanalları, aboneliklerin, oynatma listelerin ve geçmişin için tarayıcıda giriş yap · ya da yalnızca bu cihazda giriş için TV kodu kullan",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "Firefox'ta YouTube'a giriş yap. Orada zaten giriş yaptıysan bağlantı kendiliğinden kurulur — şifre yok, yeni pencere yok.",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "Açılan {0} penceresinde YouTube'a giriş yap. Bitince o pencereyi kapat.",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "Stream Tube'ta izlediğin videolar YouTube geçmişine düşer; telefonun ve televizyonun kaldığın yerden devam eder. Stream Tube yalnızca kendi Firefox profilinin YouTube çerezlerini okur; sekmelerine ve oturumlarına dokunmaz.",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "{0} olarak bağlı. Bu hesabın her kanalı tek tıkla, videolar o kanalın geçmişine düşer",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "{0} olarak giriş yapıldı. Abonelikler, oynatma listeleri ve beğeniler bu hesaba aittir; tüm kanalları arasında geçiş için tarayıcıda giriş yap",
+  "Couldn't switch to {0}": "{0} kanalına geçilemedi",
+  "Switched to {0}": "{0} kanalına geçildi",
+  "No channels listed yet": "Henüz kanal listelenmedi"
 }

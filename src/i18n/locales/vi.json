@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "Tiếp tục phát trong trình phát thu nhỏ sau khi rời trang video hoặc đóng thẻ của nó. Tắt: dừng phát.",
   "No comments yet": "Chưa có bình luận nào",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "Phiên trình duyệt của bạn đã hết hạn nên video bạn xem không được ghi vào lịch sử YouTube",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube không còn chấp nhận phiên trình duyệt này nên video bạn xem ở đây không được ghi vào lịch sử YouTube. Hãy kết nối lại"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube không còn chấp nhận phiên trình duyệt này nên video bạn xem ở đây không được ghi vào lịch sử YouTube. Hãy kết nối lại",
+  "In your browser": "Trong trình duyệt",
+  "One sign-in, then every channel this Google account owns is listed": "Đăng nhập một lần là mọi kênh của tài khoản Google này có trong danh sách",
+  "With a TV code": "Bằng mã TV",
+  "No browser needed; signs in as a single channel": "Không cần trình duyệt; đăng nhập một kênh duy nhất",
+  "Use a TV code instead": "Dùng mã TV thay thế",
+  "Sign in in your browser instead": "Đăng nhập trong trình duyệt thay thế",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "Đăng nhập trong trình duyệt để có mọi kênh của tài khoản Google, kênh đăng ký, danh sách phát và lịch sử · hoặc dùng mã TV để chỉ đăng nhập trên thiết bị này",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "Đăng nhập YouTube trong Firefox. Nếu bạn đã đăng nhập ở đó, ứng dụng tự kết nối — không mật khẩu, không cửa sổ mới.",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "Đăng nhập YouTube trong cửa sổ {0} vừa mở. Xong thì đóng cửa sổ đó.",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "Video bạn xem trong Stream Tube sẽ vào lịch sử YouTube, và điện thoại hay TV của bạn phát tiếp từ chỗ đã dừng. Stream Tube chỉ đọc cookie YouTube trong hồ sơ Firefox của chính bạn; các thẻ và phiên đăng nhập của bạn được giữ nguyên.",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "Đã kết nối với {0}. Mọi kênh của tài khoản này chỉ cách một cú nhấp, video vào lịch sử của kênh đó",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "Đã đăng nhập với {0}. Kênh đăng ký, danh sách phát và lượt thích thuộc tài khoản này; đăng nhập trong trình duyệt để chuyển giữa mọi kênh của nó",
+  "Couldn't switch to {0}": "Không chuyển được sang {0}",
+  "Switched to {0}": "Đã chuyển sang {0}",
+  "No channels listed yet": "Chưa có kênh nào"
 }

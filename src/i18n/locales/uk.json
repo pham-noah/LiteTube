@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "Продовжувати відтворення в мініпрогравачі після виходу зі сторінки відео або закриття вкладки. Вимкнено: зупинити відтворення.",
   "No comments yet": "Коментарів поки немає",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "Сеанс браузера закінчився, тож переглянуті відео не потрапляють в історію YouTube",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube більше не приймає цей сеанс браузера, тож переглянуті тут відео не потрапляють в історію YouTube. Підключіть його знову"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube більше не приймає цей сеанс браузера, тож переглянуті тут відео не потрапляють в історію YouTube. Підключіть його знову",
+  "In your browser": "У браузері",
+  "One sign-in, then every channel this Google account owns is listed": "Один вхід — і в списку всі канали цього акаунта Google",
+  "With a TV code": "З кодом ТБ",
+  "No browser needed; signs in as a single channel": "Без браузера: вхід як один канал",
+  "Use a TV code instead": "Натомість увести код із ТБ",
+  "Sign in in your browser instead": "Увійти в браузері",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "Увійдіть у браузері — і будуть усі канали вашого акаунта Google, підписки, плейлисти й історія · або введіть код із ТБ, щоб увійти лише на цьому пристрої",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "Увійдіть у YouTube у Firefox. Якщо ви там уже увійшли, підключення станеться саме — без пароля й без нового вікна.",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "Увійдіть у YouTube у відкритому вікні {0}. Коли закінчите, закрийте його.",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "Відео, які ви дивитеся в Stream Tube, потрапляють в історію YouTube, а телефон і телевізор продовжують з того самого місця. Stream Tube читає лише cookies YouTube із вашого власного профілю Firefox; ваші вкладки й входи не зачіпаються.",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "Підключено як {0}. Будь-який канал цього акаунта — в один клік, а відео потрапляють в історію вибраного каналу",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "Вхід виконано як {0}. Підписки, плейлисти й уподобання належать цьому акаунту; щоб перемикатися між усіма його каналами, увійдіть у браузері",
+  "Couldn't switch to {0}": "Не вдалося переключитися на {0}",
+  "Switched to {0}": "Переключено на {0}",
+  "No channels listed yet": "Каналів поки немає"
 }

@@ -983,5 +983,20 @@
   "Keep playing in the mini player after you leave a video page or close its tab. Off: stop playback.": "Kontynuuj odtwarzanie w miniodtwarzaczu po opuszczeniu strony filmu lub zamknięciu karty. Wył.: zatrzymaj odtwarzanie.",
   "No comments yet": "Brak komentarzy",
   "Your browser session expired, so videos you watch don't reach your YouTube history": "Sesja przeglądarki wygasła, więc oglądane filmy nie trafiają do historii YouTube",
-  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube nie akceptuje już tej sesji przeglądarki, więc filmy oglądane tutaj nie trafiają do historii YouTube. Połącz ją ponownie"
+  "{0}: YouTube no longer accepts this browser session, so videos you watch here don't reach your YouTube history. Connect it again": "{0}: YouTube nie akceptuje już tej sesji przeglądarki, więc filmy oglądane tutaj nie trafiają do historii YouTube. Połącz ją ponownie",
+  "In your browser": "W przeglądarce",
+  "One sign-in, then every channel this Google account owns is listed": "Jedno logowanie i na liście są wszystkie kanały tego konta Google",
+  "With a TV code": "Kodem z TV",
+  "No browser needed; signs in as a single channel": "Bez przeglądarki; loguje jeden kanał",
+  "Use a TV code instead": "Użyj kodu z TV",
+  "Sign in in your browser instead": "Zaloguj się w przeglądarce",
+  "Sign in in your browser for every channel of your Google account, your subscriptions, playlists and watch history · or use a TV code to sign in on this device alone": "Zaloguj się w przeglądarce, aby mieć wszystkie kanały konta Google, subskrypcje, playlisty i historię · albo użyj kodu z TV, aby zalogować się tylko na tym urządzeniu",
+  "Sign in to YouTube in Firefox. If you are already signed in there, this connects on its own — no password, no new window.": "Zaloguj się do YouTube w Firefoksie. Jeśli już tam jesteś zalogowany, połączenie nastąpi samo — bez hasła i bez nowego okna.",
+  "Sign in to YouTube in the {0} window that opened. When you're done, close that window.": "Zaloguj się do YouTube w otwartym oknie {0}. Po zakończeniu zamknij to okno.",
+  "Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.": "Filmy obejrzane w Stream Tube trafiają do historii YouTube, a telefon i telewizor wznawiają od tego miejsca. Stream Tube odczytuje tylko ciasteczka YouTube z Twojego własnego profilu Firefoksa; karty i zalogowania pozostają nietknięte.",
+  "Connected as {0}. Every channel this account owns is one click away, and videos play in that channel's YouTube history": "Połączono jako {0}. Każdy kanał tego konta jest o jedno kliknięcie, a filmy trafiają do historii tego kanału",
+  "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "Zalogowano jako {0}. Subskrypcje, playlisty i polubienia należą do tego konta; zaloguj się w przeglądarce, aby przełączać się między wszystkimi jego kanałami",
+  "Couldn't switch to {0}": "Nie udało się przełączyć na {0}",
+  "Switched to {0}": "Przełączono na {0}",
+  "No channels listed yet": "Brak kanałów"
 }
