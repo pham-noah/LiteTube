@@ -216,6 +216,8 @@ pub struct Settings {
     pub speed_button: bool,
     /// the Picture button on the player bar
     pub picture_button: bool,
+    /// buffer about 20 minutes ahead instead of 40 seconds
+    pub read_ahead: bool,
     /// turn loud videos down to YouTube's static loudness reference
     pub normalize_volume: bool,
     /// keep the tab bar visible even when only one tab is open
@@ -321,6 +323,7 @@ impl Default for Settings {
             picture_extra: [0; 3],
             speed_button: false,
             picture_button: false,
+            read_ahead: false,
             normalize_volume: false,
             always_show_tab_bar: false,
             only_youtube_playlists_in_save: false,
