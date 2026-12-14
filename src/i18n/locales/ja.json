@@ -1,5 +1,10 @@
 {
+<<<<<<< HEAD
   "Auto-translate": "自動翻訳",
+=======
+  "Start with Windows": "Start with Windows",
+  "Open Stream Tube in the notification area when you sign in to Windows": "Open Stream Tube in the notification area when you sign in to Windows",
+>>>>>>> b7ce05f (feat(settings): add a "Start with Windows" option that opens the app in the tray)
   "File name": "ファイル名",
   "Use {title}, {channel} and {id}. Leave empty for the default": "{title}、{channel}、{id} が使えます。空欄にすると既定の名前になります",
   "If Google says the browser or app may not be secure, use a cookies.txt file exported from a browser where you're signed in.": "Google に「ブラウザまたはアプリが安全でない可能性があります」と表示された場合は、ログイン済みのブラウザからエクスポートした cookies.txt ファイルを使ってください。",
