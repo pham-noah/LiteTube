@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
@@ -377,6 +378,7 @@ class YouTubeRepository(private val account: AccountRepository? = null) {
         val t = text.trim()
         if (!t.startsWith("http") && !t.contains("youtu")) return@io null
         val url = if (t.startsWith("http")) t else "https://$t"
+        if (isWatchLaterUrl(url)) return@io ResolvedLink.Playlist(url)
         runCatching {
             when (yt.getLinkTypeByUrl(url)) {
                 org.schabi.newpipe.extractor.StreamingService.LinkType.STREAM ->
@@ -562,6 +564,12 @@ class YouTubeRepository(private val account: AccountRepository? = null) {
     private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
     companion object {
+        internal fun isWatchLaterUrl(url: String): Boolean {
+            val link = url.toHttpUrlOrNull() ?: return false
+            return (link.host == "youtube.com" || link.host.endsWith(".youtube.com")) &&
+                link.encodedPath == "/playlist" && link.queryParameter("list") == "WL"
+        }
+
         /** Picks the smallest image at least [target] px wide, or the largest one. */
         fun best(images: List<Image>?, target: Int): String? {
             if (images.isNullOrEmpty()) return null
