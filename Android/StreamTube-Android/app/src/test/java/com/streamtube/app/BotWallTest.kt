@@ -28,7 +28,10 @@ class BotWallTest {
     }
 
     @Test fun loginRequiredMatches() {
-        assertTrue(PlayerAssistant.isLoginRequired(RuntimeException("SignInConfirmNotBotException: blocked")))
+        // The real exception NewPipe throws for the bot wall; the class name is the signal.
+        val cls = Class.forName("org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException")
+        val inst = cls.getConstructor(String::class.java).newInstance("blocked")
+        assertTrue(PlayerAssistant.isLoginRequired(inst as Throwable))
         assertTrue(PlayerAssistant.isLoginRequired(RuntimeException("YouTube probably temporarily blocked anonymous watch access (LOGIN_REQUIRED)")))
         assertFalse(PlayerAssistant.isLoginRequired(RuntimeException("private video")))
         assertFalse(PlayerAssistant.isLoginRequired(null))
@@ -102,7 +105,8 @@ class BotWallTest {
         assertEquals(2120L, res.lengthSecs)
         assertEquals(1, res.video.size)
         assertEquals(137, res.video[0].itag)
-        assertEquals(741, res.video[0].indexStart) // indexRange start, kept as MediaStream.indexStart
+        assertEquals(0, res.video[0].initStart)
+        assertEquals(741, res.video[0].indexStart)
         assertEquals(1, res.muxed.size)
         assertEquals(2, res.captions.size)
         assertFalse(res.captions[0].isAuto)
