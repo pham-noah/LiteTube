@@ -61,8 +61,9 @@ jobs:
     # LiteTube has no Android signing secrets on the fork yet, so CI cannot build a
     # signed release APK. The Android release ships separately (android-release.yml)
     # once the secrets are set; until then this job is skipped and the desktop draft
-    # still publishes without an APK attached.
-    if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    # still publishes without an APK attached. The gate lives in a wrapper job
+    # because `if:` on a reusable-workflow call cannot read secrets.
+    if: ${{ vars.ANDROID_SIGNING_CONFIGURED == 'true' }}
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
