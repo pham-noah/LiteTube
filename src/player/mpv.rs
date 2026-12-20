@@ -569,7 +569,10 @@ impl Mpv {
             let gpu_state: Option<()> = None;
             let api = CString::new(if gpu { API_D3D11 } else { "sw" })?;
             let renderer = CString::new("gpu-next")?;
+            #[cfg(windows)]
             let mut init = gpu_state.as_ref().map(|g| mpv_d3d11_init_params { device: g.device_ptr() });
+            #[cfg(not(windows))]
+            let mut init: Option<mpv_d3d11_init_params> = None;
             let mut params = vec![
                 mpv_render_param { kind: RP_API_TYPE, data: api.as_ptr() as *mut c_void },
             ];
