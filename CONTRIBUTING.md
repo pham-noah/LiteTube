@@ -1,4 +1,4 @@
-# Contributing to Stream Tube
+# Contributing to LiteTube
 
 Thanks for wanting to help. Bug fixes, small improvements and translations are
 always welcome. For anything bigger, please open an issue first so we can agree
@@ -14,6 +14,8 @@ manager on Linux), then:
 cargo build --release
 cargo test --release
 ```
+
+LiteTube is a fork of [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop). Features that belong upstream should be proposed there first; this repository carries the fork's own changes.
 
 ## Making a change
 

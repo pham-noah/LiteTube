@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Stream Tube" width="120">
+  <img src="assets/logo.png" alt="LiteTube" width="120">
 </p>
 
-<h1 align="center">Stream Tube</h1>
+<h1 align="center">LiteTube</h1>
 
 <p align="center">
   A native YouTube client for Windows, Linux, and Android.<br>
@@ -11,17 +11,17 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-0078D6" alt="Windows, Linux, and Android">
-  <img src="https://img.shields.io/github/v/release/Avaneesh-Inamdar/Stream-Tube-Desktop?include_prereleases&sort=semver&label=release" alt="Latest release">
-  <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases"><img src="https://img.shields.io/github/downloads/Avaneesh-Inamdar/Stream-Tube-Desktop/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
+  <img src="https://img.shields.io/github/v/release/pham-noah/LiteTube?include_prereleases&sort=semver&label=release" alt="Latest release">
+  <a href="https://github.com/pham-noah/LiteTube/releases"><img src="https://img.shields.io/github/downloads/pham-noah/LiteTube/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
   <img src="https://img.shields.io/badge/built%20with-Rust%20%26%20Kotlin-B7410E" alt="Rust and Kotlin">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
 </p>
 
-<h3 align="center">📱 Stream Tube for Android is out!</h3>
+<h3 align="center">📱 LiteTube for Android is out!</h3>
 
 <p align="center">
   The same ad-free, private YouTube experience on your phone, with your Home, subscriptions and history synced from your Google account.<br>
-  <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/android-v1.2.0"><b>Download StreamTube-Android-1.2.0.apk</b></a> · <a href="#stream-tube-for-android">See what it can do</a>
+  <a href="https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.4"><b>Download StreamTube-Android-1.2.4.apk</b></a> · <a href="#litetube-for-android">See what it can do</a>
 </p>
 
 <p align="center">
@@ -30,10 +30,8 @@
 
 ## Why
 
-I wanted YouTube on my desktop without keeping a browser tab open, and without the
-ads, autoplaying junk and sponsor reads. The existing options were either Electron
-apps or web frontends that break every other week.
-Stream Tube is a single native app: the UI is drawn on the GPU with
+LiteTube is a fork of Stream Tube (https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop), a native YouTube client for Windows, Linux and Android.
+It is a single native app: the UI is drawn on the GPU with
 [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), and video
 goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 
@@ -68,9 +66,9 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Keeps playing when minimized, or pauses and resumes when you come back. On Windows, active video playback keeps the display awake.
 - Windows media controls can pause playback, resume it and move through the video queue.
 - Music: signed in, *Explore → Music* shows YouTube's music picks for your account, and each song plays on as its mix. Music mode, offered when a mix starts or from the player's note button, works like YouTube Music: a player bar along the bottom of every page and a *Now playing* view with the cover art or the video beside what plays next. The player bar has a volume slider, and the mouse wheel over the bar changes the volume.
-- On Windows, *Settings → General → Minimize to tray* keeps Stream Tube in the notification area when you minimize or close the window. Use the tray icon to reopen or quit the app.
+- On Windows, *Settings → General → Minimize to tray* keeps LiteTube in the notification area when you minimize or close the window. Use the tray icon to reopen or quit the app.
 - Start *Cast over LAN* in Settings and open the temporary link on a phone on the same trusted network. If the desktop has more than one local address, choose the one on your phone's network. Paste a YouTube video link to play it on the desktop.
-- Turn on *Independent tab playback* and restart Stream Tube to play up to three tabs at once. Each tab keeps its own queue. Background tabs play audio, and a tab with a floating picture-in-picture window keeps showing video there.
+- Turn on *Independent tab playback* and restart LiteTube to play up to three tabs at once. Each tab keeps its own queue. Background tabs play audio, and a tab with a floating picture-in-picture window keeps showing video there.
 - Live streams with live chat (Top chat or every message), and chatting when signed in
 - Shorts in a vertical player that moves to the next one by itself, or open them in the regular player. Shorts comments work like a video's: replies open as threads, and you can like, reply and post comments there too
 - Hold Space or press and hold the main video to play at 2x
@@ -105,12 +103,12 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 
 **Your data stays yours**
 - Subscriptions can live locally. The feed is built by fetching each channel directly, no account needed
-- Sign in with your Google account to get your own Home feed, subscriptions, playlists, likes and subscribe button. Stream Tube opens youtube.com/activate in your default browser with the sign-in code already filled in, so you only pick your account and allow access. Stream Tube imports your YouTube watch history and recent searches automatically after sign-in
+- Sign in with your Google account to get your own Home feed, subscriptions, playlists, likes and subscribe button. LiteTube opens youtube.com/activate in your default browser with the sign-in code already filled in, so you only pick your account and allow access. LiteTube imports your YouTube watch history and recent searches automatically after sign-in
 - **Local Favorites need no sign-in.** Open a video’s menu, choose **Save to playlist…**, then select **Favorites**. Open **Library → Favorites** to see the videos saved on this device.
 - **YouTube playlists are separate.** Sign in to open your account’s Watch later, Liked videos and any account Favorites playlist from the sidebar. Saving a local favorite does not add it to YouTube.
 - Signed in, a video that asks to confirm you're not a bot, or an age-restricted one, plays through YouTube's TV client as your account. Other videos start through the faster default client, and your views still reach the account. The JavaScript puzzles in YouTube's stream URLs are solved with the scripts from [yt-dlp/ejs](https://github.com/yt-dlp/ejs) in a built-in QuickJS engine, or in [Deno](https://deno.com) or [Node.js](https://nodejs.org) when one is installed, which is a few times faster
-- Videos you watch in Stream Tube and the positions you stop at go back to your YouTube account through the same sign-in, so other devices resume where you left off. If you prefer, connect a browser session instead under *Settings → General → YouTube watch history*: sign in with a fresh browser profile (Chrome, Edge, Brave or Chromium) that is deleted afterwards, or load a `cookies.txt` file
-- Your YouTube watch history refreshes in the background and when you return to Stream Tube
+- Videos you watch in LiteTube and the positions you stop at go back to your YouTube account through the same sign-in, so other devices resume where you left off. If you prefer, connect a browser session instead under *Settings → General → YouTube watch history*: sign in with a fresh browser profile (Chrome, Edge, Brave or Chromium) that is deleted afterwards, or load a `cookies.txt` file
+- Your YouTube watch history refreshes in the background and when you return to LiteTube
 - History, watch later, favourites and playlists are stored in a local SQLite database, and you can pause or clear history at any time
 - Import from YouTube Takeout, NewPipe, FreeTube or OPML. Export to NewPipe JSON, YouTube CSV, OPML or a full backup
 
@@ -122,7 +120,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - yt-dlp and FFmpeg can be fetched from inside the app, on Windows and Linux (*Settings → Downloads*), with a progress bar, so nothing has to be installed by hand
 
 **Open from the browser**
-- The [Stream Tube userscript](userscript/stream-tube.user.js) adds an *Open in Stream Tube* button to youtube.com (or press Alt+S). The video continues in the app from where you were. Install it with Tampermonkey or Violentmonkey; it can also send every video to the app by itself
+- The [LiteTube userscript](userscript/stream-tube.user.js) adds an *Open in LiteTube* button to youtube.com (or press Alt+S). The video continues in the app from where you were. Install it with Tampermonkey or Violentmonkey; it can also send every video to the app by itself
 - `streamtube://open?url=<YouTube link>` links open the app, which is set up when you install it (or the first time the portable build runs)
 
 **Network**
@@ -169,11 +167,11 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 
 ## Install
 
-Get the latest build from the [Releases page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases).
-If something doesn't work, please [open an issue](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/issues).
+Get the latest build from the [Releases page](https://github.com/pham-noah/LiteTube/releases).
+If something doesn't work, please [open an issue](https://github.com/pham-noah/LiteTube/issues).
 
 **Android 8.0 or newer**: download `StreamTube-Android-<version>.apk` from the
-[latest Android release](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/android-v1.2.0)
+[latest Android release](https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.4)
 and open it on your phone (allow installing from your browser or file manager when asked).
 The app updates itself after that. See [Stream Tube for Android](#stream-tube-for-android).
 
@@ -184,7 +182,7 @@ To run it without installing, choose *Extract All* on
 `StreamTube-<version>-windows-x64.zip`, then open `streamtube.exe` in the extracted
 folder with `libmpv-2.dll` beside it. It doesn't need the Visual C++ runtime.
 After you extract a build with portable update support, use *Settings → About*
-for future updates. Stream Tube replaces the app files in that folder and
+for future updates. LiteTube replaces the app files in that folder and
 restarts with the same settings and history.
 To keep settings, history and subscriptions in that folder too (for a USB drive,
 or moving between computers), put an empty `portable.txt` next to `streamtube.exe`:
@@ -196,21 +194,21 @@ Windows doesn't have one.
 **Debian, Ubuntu, Mint**: install the `.deb`. This also installs libmpv:
 
 ```sh
-sudo apt install ./streamtube_1.0.7_amd64.deb
+sudo apt install ./streamtube_1.0.8_amd64.deb
 ```
 
 **Fedora, openSUSE**: install the `.rpm`:
 
 ```sh
-sudo dnf install ./streamtube-1.0.7.x86_64.rpm
+sudo dnf install ./streamtube-1.0.8.x86_64.rpm
 ```
 
 **Any Linux (x86_64), nothing to install**: download the AppImage, make it executable
 and run it. libmpv is inside, so video plays without installing anything else:
 
 ```sh
-chmod +x StreamTube-1.0.7-x86_64.AppImage
-./StreamTube-1.0.7-x86_64.AppImage
+chmod +x StreamTube-1.0.8-x86_64.AppImage
+./StreamTube-1.0.8-x86_64.AppImage
 ```
 
 **Other Linux (x86_64), installed for your user**: unpack `StreamTube-<version>-linux-x86_64.tar.gz` and run
@@ -245,20 +243,20 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify StreamTube-1.0.7-setup.exe --repo Avaneesh-Inamdar/Stream-Tube-Desktop
+gh attestation verify StreamTube-1.0.8-setup.exe --repo pham-noah/LiteTube
 ```
 
 Check a download against those before running it. The in-app updater also checks
 the installer's SHA-256 before running it.
 
-## Stream Tube for Android
+## LiteTube for Android
 
-The `Android/StreamTube-Android/` directory contains the native Android app (version `1.2.0`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**. Download the signed **`StreamTube-Android-1.2.0.apk`** from the [Releases](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases) page.
+The `Android/StreamTube-Android/` directory contains the native Android app (version `1.2.4`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**. Download the signed **`StreamTube-Android-1.2.4.apk`** from the [Releases](https://github.com/pham-noah/LiteTube/releases) page.
 
 <p align="center">
-  <img src="docs/screenshots/android.png" alt="Stream Tube Android — Watch Player" width="260" />
-  <img src="docs/screenshots/android-comments.png" alt="Stream Tube Android — Comments" width="260" />
-  <img src="docs/screenshots/android-channel.png" alt="Stream Tube Android — Channel & Mini-Player" width="260" />
+  <img src="docs/screenshots/android.png" alt="LiteTube Android — Watch Player" width="260" />
+  <img src="docs/screenshots/android-comments.png" alt="LiteTube Android — Comments" width="260" />
+  <img src="docs/screenshots/android-channel.png" alt="LiteTube Android — Channel & Mini-Player" width="260" />
 </p>
 
 **Android features**
@@ -273,7 +271,7 @@ The `Android/StreamTube-Android/` directory contains the native Android app (ver
 - **Shorts**: dedicated vertical Shorts player with interactive seekbar, hold-for-2x speed, half-to-full comments sheet, clickable channel navigation, and auto-advance
 - **Comments**: sort by **Top**, **Timed**, or **Newest**, expandable reply threads, and a **Reply** option in the comment menu
 - **SponsorBlock, Return YouTube Dislike & DeArrow**: full per-category SponsorBlock skipping, RYD dislike counts, and DeArrow community titles/thumbnails
-- **Offline downloads**: background downloads via WorkManager (MP4 or M4A audio) to app storage or `Download/Stream Tube`
+- **Offline downloads**: background downloads via WorkManager (MP4 or M4A audio) to app storage or `Download/LiteTube`
 - **Your data stays local**: Room SQLite database for subscriptions, watch history, search history, and playlists; import/export via Google Takeout CSV, NewPipe JSON, FreeTube, OPML, or full JSON backup
 - **Privacy, security & in-app updater**: HTTPS-only (`usesCleartextTraffic="false"` with system CA trust only), optional IPv4-only / HTTP / SOCKS5 proxy, Android Keystore-backed token storage, and an **in-app APK updater** that checks GitHub Releases on startup (or manually in *Settings → About*), verifies SHA-256 checksums, launches Android's native installer, and optionally deletes the downloaded APK afterwards
 
@@ -292,8 +290,8 @@ You need:
 Then:
 
 ```powershell
-git clone https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop.git
-cd Stream-Tube-Desktop
+git clone https://github.com/pham-noah/LiteTube.git
+cd LiteTube
 cargo build --release
 ```
 
@@ -303,7 +301,7 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.7 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.8 installer\streamtube.iss
 ```
 
 It lands in `dist\`. On Linux, install the packages listed in
@@ -337,8 +335,10 @@ src/
 
 ## Known issues
 
-- YouTube sometimes answers with "Sign in to confirm you're not a bot". Signing in
-  inside the app avoids it; otherwise updating yt-dlp usually fixes it.
+- YouTube sometimes answers with "Sign in to confirm you're not a bot" when a network address
+  is flagged for anonymous playback. Signing in inside the app avoids it: playback then retries as
+  your account (TV sign-in token on the TV client, else the browser session) until a stream answers.
+  On Android the same fallback applies; anonymous-only playback can still be walled on a flagged address.
 - Windows is the main platform, and the Linux build is less tested. There's no official macOS build, only the unofficial one under [Install](#install).
 
 ## Contributing
@@ -356,7 +356,7 @@ Stream Tube leans on a lot of other people's work:
 [Archive Team](https://wiki.archiveteam.org/index.php/YouTube/Annotations).
 
 Thanks also to everyone who has sent fixes and features; each release's notes name
-who did what, and the full list is on the [contributors page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/graphs/contributors).
+who did what, and the full list is on the [contributors page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/graphs/contributors) (this codebase began as Stream Tube; LiteTube is a fork of it).
 
 It's an independent project and isn't affiliated with or endorsed by YouTube or Google.
 
