@@ -58,11 +58,16 @@ jobs:
 
   android:
     needs: check
+    # LiteTube has no Android signing secrets on the fork yet, so CI cannot build a
+    # signed release APK. The Android release ships separately (android-release.yml)
+    # once the secrets are set; until then this job is skipped and the desktop draft
+    # still publishes without an APK attached.
+    if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
   publish:
-    needs: [check, linux, windows, android]
+    needs: [check, linux, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write       # create the draft release and upload its files
@@ -104,7 +109,7 @@ jobs:
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* --draft --verify-tag "${pre[@]}" \
-              --title "Stream Tube $VERSION" --generate-notes
+              --title "LiteTube $VERSION" --generate-notes
           fi
 
           {

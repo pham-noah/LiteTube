@@ -77,8 +77,11 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           notes="Android/RELEASE_NOTES.md"
-          args=(--title "Stream Tube for Android $VERSION" --verify-tag --latest=false)
+          args=(--title "LiteTube for Android $VERSION" --verify-tag --latest=false)
           if [ -f "$notes" ]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
+          # The desktop tag (v<ver>) publishes as Latest; every android-v<ver> release
+          # from this workflow is not Latest, so the updater picks the right one by
+          # version comparison. The release body is the curated Android notes above.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
