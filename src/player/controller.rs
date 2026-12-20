@@ -3457,7 +3457,7 @@ mod queue_extend_tests {
 
 #[cfg(test)]
 mod caption_size_tests {
-    use super::{CAPTION_SIZE_MAX, CAPTION_SIZE_MIN, caption_size_at, caption_size_frac, caption_size_percent};
+    use super::{CAPTION_SIZE_MAX, CAPTION_SIZE_MIN, CAPTION_SIZE_REFERENCE, caption_size_at, caption_size_frac, caption_size_percent};
 
     #[test]
     fn the_ends_of_the_slider_are_the_limits() {
@@ -3468,9 +3468,9 @@ mod caption_size_tests {
     }
 
     #[test]
-    fn the_smallest_size_is_a_quarter_below_the_old_small() {
-        assert!((CAPTION_SIZE_MIN as f32 - 30.0 * 0.75).abs() <= 0.5);
-        assert_eq!(CAPTION_SIZE_MAX, 64);
+    fn the_smallest_size_is_half_the_default() {
+        assert_eq!(CAPTION_SIZE_MIN * 2, CAPTION_SIZE_REFERENCE);
+        assert_eq!(CAPTION_SIZE_MAX, 60);
     }
 
     #[test]
@@ -3482,7 +3482,7 @@ mod caption_size_tests {
 
     #[test]
     fn the_old_presets_stay_inside_the_range() {
-        for size in [30, 40, 52, 64] {
+        for size in [30, 40, 52, 60] {
             assert_eq!(caption_size_at(caption_size_frac(size)), size);
         }
     }
@@ -3496,7 +3496,7 @@ mod caption_size_tests {
     #[test]
     fn the_default_size_reads_as_a_hundred_percent() {
         assert_eq!(caption_size_percent(40), 100);
-        assert_eq!(caption_size_percent(CAPTION_SIZE_MAX), 160);
+        assert_eq!(caption_size_percent(CAPTION_SIZE_MAX), 150);
     }
 }
 

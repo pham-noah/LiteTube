@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "{0} kimi daxil olunub. Abunəliklər, pleylistlər və bəyənmələr bu hesaba aiddir; bütün kanalları arasında keçid üçün brauzerdə daxil ol",
   "Couldn't switch to {0}": "{0} kanalına keçmək mümkün olmadı",
   "Switched to {0}": "{0} kanalına keçildi",
-  "No channels listed yet": "Hələ kanal yoxdur"
+  "No channels listed yet": "Hələ kanal yoxdur",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }

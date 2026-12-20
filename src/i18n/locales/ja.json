@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "{0} としてサインイン中。登録チャンネル、再生リスト、高評価はこのアカウントのものになります。すべてのチャンネルを切り替えるにはブラウザでサインインしてください",
   "Couldn't switch to {0}": "{0} に切り替えられませんでした",
   "Switched to {0}": "{0} に切り替えました",
-  "No channels listed yet": "チャンネルがまだありません"
+  "No channels listed yet": "チャンネルがまだありません",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }

@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "Đã đăng nhập với {0}. Kênh đăng ký, danh sách phát và lượt thích thuộc tài khoản này; đăng nhập trong trình duyệt để chuyển giữa mọi kênh của nó",
   "Couldn't switch to {0}": "Không chuyển được sang {0}",
   "Switched to {0}": "Đã chuyển sang {0}",
-  "No channels listed yet": "Chưa có kênh nào"
+  "No channels listed yet": "Chưa có kênh nào",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }

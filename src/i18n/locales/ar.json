@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "تم تسجيل الدخول باسم {0}. الاشتراكات وقوائم التشغيل والإعجابات تتبع هذا الحساب؛ سجّل الدخول في متصفح للتنقل بين كل قنواته",
   "Couldn't switch to {0}": "تعذّر التبديل إلى {0}",
   "Switched to {0}": "تم التبديل إلى {0}",
-  "No channels listed yet": "لا توجد قنوات بعد"
+  "No channels listed yet": "لا توجد قنوات بعد",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }

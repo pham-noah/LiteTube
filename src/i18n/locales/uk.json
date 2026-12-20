@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "Вхід виконано як {0}. Підписки, плейлисти й уподобання належать цьому акаунту; щоб перемикатися між усіма його каналами, увійдіть у браузері",
   "Couldn't switch to {0}": "Не вдалося переключитися на {0}",
   "Switched to {0}": "Переключено на {0}",
-  "No channels listed yet": "Каналів поки немає"
+  "No channels listed yet": "Каналів поки немає",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }

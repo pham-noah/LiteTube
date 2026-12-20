@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "{0} ретінде кірдіңіз. Жазылымдар, плейлисттер және лайктар осы аккаунтқа тиесілі; барлық арналары арасында ауысу үшін браузерде кіріңіз",
   "Couldn't switch to {0}": "{0} арнасына ауысу мүмкін болмады",
   "Switched to {0}": "{0} арнасына ауысты",
-  "No channels listed yet": "Әзірге арна жоқ"
+  "No channels listed yet": "Әзірге арна жоқ",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }

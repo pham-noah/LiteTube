@@ -999,5 +999,9 @@
   "Signed in as {0}. Subscriptions, playlists and likes follow this account; sign in in a browser to switch between every channel it owns": "Conectado como {0}. Las suscripciones, listas y Me gusta siguen a esta cuenta; inicia sesión en un navegador para cambiar entre todos sus canales",
   "Couldn't switch to {0}": "No se pudo cambiar a {0}",
   "Switched to {0}": "Cambiado a {0}",
-  "No channels listed yet": "Aún no hay canales"
+  "No channels listed yet": "Aún no hay canales",
+  "Continue watching": "Continue watching",
+  "Continue": "Continue",
+  "Show “Continue watching”": "Show “Continue watching”",
+  "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way"
 }
