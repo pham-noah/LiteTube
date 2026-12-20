@@ -63,13 +63,35 @@ object InnerTube {
             }
             body()
         }
+        post(endpoint, client, auth, payload)
+    }
+
+    /** A raw youtubei/v1 call with the caller's body and headers (player requests across clients). */
+    suspend fun callRaw(
+        endpoint: String,
+        extraHeaders: List<Pair<String, String>> = emptyList(),
+        auth: InnerTubeAuth? = null,
+        body: JsonObjectBuilder.() -> Unit,
+    ): JsonObject = withContext(Dispatchers.IO) {
+        val payload = buildJsonObject { body() }
+        post(endpoint, null, auth, payload, extraHeaders)
+    }
+
+    private suspend fun post(
+        endpoint: String,
+        client: Client?,
+        auth: InnerTubeAuth?,
+        payload: JsonObject,
+        extraHeaders: List<Pair<String, String>> = emptyList(),
+    ): JsonObject = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")
             .post(payload.toString().toRequestBody(JSON_TYPE))
-            .header("User-Agent", client.userAgent)
-            .header("X-YouTube-Client-Name", client.id)
-            .header("X-YouTube-Client-Version", client.version)
+            .header("User-Agent", client?.userAgent ?: Http.BROWSER_UA)
+            .header("X-YouTube-Client-Name", client?.id ?: "1")
+            .header("X-YouTube-Client-Version", client?.version ?: WEB_VERSION)
             .header("Origin", ORIGIN)
+            .apply { extraHeaders.forEach { (k, v) -> header(k, v) } }
             .apply {
                 when (auth) {
                     is InnerTubeAuth.Bearer -> header("Authorization", "Bearer ${auth.token}")

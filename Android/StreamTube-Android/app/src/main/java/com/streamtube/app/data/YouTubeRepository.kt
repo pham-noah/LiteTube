@@ -1,5 +1,12 @@
 package com.streamtube.app.data
 
+import com.streamtube.app.data.account.AccountRepository
+import com.streamtube.app.data.innertube.J
+import com.streamtube.app.data.innertube.PlayerAssistant
+import com.streamtube.app.data.innertube.PlayerDetails
+import com.streamtube.app.data.innertube.PlayerResult
+import com.streamtube.app.data.innertube.RawCaption
+import com.streamtube.app.data.innertube.RawFormat
 import com.streamtube.app.data.model.CaptionTrack
 import com.streamtube.app.data.model.ChannelDetails
 import com.streamtube.app.data.model.ChannelItem
@@ -18,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
@@ -70,7 +79,7 @@ enum class Kiosk(val label: String, val id: String) {
  * Everything the app reads from YouTube goes through here. NewPipeExtractor does the
  * parsing; this class maps its objects to the app's immutable models.
  */
-class YouTubeRepository {
+class YouTubeRepository(private val account: AccountRepository? = null) {
     private val yt get() = ServiceList.YouTube
     private val detailsCache = object : LinkedHashMap<String, Pair<Long, VideoDetails>>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, VideoDetails>>?) = size > 40
@@ -116,13 +125,155 @@ class YouTubeRepository {
 
     suspend fun video(id: String, forceRefresh: Boolean = false): VideoDetails {
         if (!forceRefresh) cachedDetails(id)?.let { return it }
-        return io {
-            val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
-            mapDetails(id, info).also { d ->
-                synchronized(detailsCache) { detailsCache[id] = System.currentTimeMillis() to d }
-                d.channelAvatar?.let { channelAvatarCache[d.channelUrl] = it }
+        return try {
+            io {
+                val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
+                mapDetails(id, info)
             }
+        } catch (e: Exception) {
+            // The bot wall: this address is flagged for anonymous playback. Ask as the
+            // signed-in account instead — what desktop does — before giving up.
+            if (!PlayerAssistant.isLoginRequired(e)) throw e
+            signedDetails(id) ?: throw e
+        }.also { d ->
+            synchronized(detailsCache) { detailsCache[id] = System.currentTimeMillis() to d }
+            d.channelAvatar?.let { channelAvatarCache[d.channelUrl] = it }
         }
+    }
+
+    /**
+     * Playback as the account: the TV sign-in's token on the TV client first (the grant
+     * YouTube accepts for playback, anonymous TV included), then the browser session's
+     * cookies on WEB. Streams come from the signed response; captions are filled from the
+     * anonymous visionOS track list when the signed one cannot be read (WEB answers
+     * UNPLAYABLE without a PO token, TV needs a JS solve — see PlayerAssistant).
+     */
+    private suspend fun signedDetails(id: String): VideoDetails? {
+        val acc = account ?: return null
+        val attempts = ArrayList<suspend () -> PlayerResult>()
+        acc.tvAuth()?.let { auth -> attempts.add { PlayerAssistant.player(id, "TVHTML5", visitorData(id), auth) } }
+        acc.webAuth()?.let { auth -> attempts.add { PlayerAssistant.player(id, "WEB", visitorData(id), auth) } }
+        // Anonymous TV, then the clients NewPipe cannot use, covered by captions below.
+        attempts.add { PlayerAssistant.player(id, "TVHTML5", visitorData(id), null) }
+        attempts.add { PlayerAssistant.player(id, "ANDROID_VR", visitorData(id), null) }
+        attempts.add { PlayerAssistant.player(id, "VISIONOS", visitorData(id), null) }
+        for (call in attempts) {
+            val res = runCatching { call() }.getOrNull() ?: continue
+            val p = res.details ?: continue
+            val streams = mapSignedStreams(p)
+            if (streams == null) continue
+            val captions = if (p.captions.isNotEmpty()) p.captions.map { rawToTrack(it) } else anonymousCaptions(id)
+            return VideoDetails(
+                id = id,
+                title = p.title,
+                description = p.description,
+                descriptionIsHtml = false,
+                channelName = p.author,
+                channelUrl = if (p.channelId.isNotEmpty()) "https://www.youtube.com/channel/${p.channelId}" else "",
+                channelAvatar = null,
+                channelSubscribers = -1,
+                channelVerified = false,
+                viewCount = p.viewCount ?: -1,
+                likeCount = -1,
+                uploadedText = null,
+                uploadedAt = null,
+                durationSec = p.lengthSecs,
+                thumbnail = VideoItem.thumbnailFor(id),
+                isLive = p.isLive,
+                isShort = false,
+                hlsUrl = if (p.isLive) p.hlsUrl else streams.second,
+                dashUrl = null,
+                videoStreams = streams.first.videoStreams,
+                audioStreams = streams.first.audioStreams,
+                muxedStreams = streams.first.muxedStreams,
+                chapters = emptyList(),
+                captions = captions,
+                storyboards = emptyList(),
+                related = emptyList(),
+                tags = emptyList(),
+                category = null,
+                license = null,
+                ageLimit = 0,
+            )
+        }
+        return null
+    }
+
+    /** Formats usable without a JS signature solve: only plain-URL adaptive/muxed entries. */
+    private fun mapSignedStreams(p: PlayerDetails): Pair<MediaMaps, String?>? {
+        val toStream = { f: RawFormat ->
+            MediaStream(
+                url = f.url,
+                itag = f.itag,
+                mimeType = f.mime.ifBlank { "video/mp4" },
+                codec = f.codecs,
+                bitrate = f.bitrate,
+                width = f.width,
+                height = f.height,
+                fps = f.fps,
+                qualityLabel = f.quality.ifBlank { if (f.height > 0) "${f.height}p" else "" },
+                contentLength = f.contentLength ?: -1,
+                initStart = f.indexStart,
+                initEnd = f.indexEnd,
+                indexStart = f.initStart,
+                indexEnd = f.initEnd,
+                audioTrackId = f.audioTrackId,
+                audioTrackName = f.audioDisplayName,
+                isOriginalAudio = f.audioIsDefault,
+                language = captionLangOf(f.audioTrackId),
+            )
+        }
+        val video = p.video.filter { it.hasRanges }.map(toStream)
+        val audio = p.audio.filter { it.hasRanges }.map(toStream)
+        val muxed = p.muxed.filter { it.url.isNotBlank() }.map(toStream)
+        // A signed answer with adaptive formats but no ranges would play silently through
+        // the DASH path; keep it only when it also carries a manifest.
+        if (video.isEmpty() && audio.isEmpty() && muxed.isEmpty() && p.hlsUrl == null) return null
+        return MediaMaps(video, audio, muxed) to p.hlsUrl
+    }
+
+    private data class MediaMaps(
+        val videoStreams: List<MediaStream>,
+        val audioStreams: List<MediaStream>,
+        val muxedStreams: List<MediaStream>,
+    )
+
+    private fun captionLangOf(trackId: String?): String? = trackId?.split('.')?.firstOrNull()?.takeIf { it.length in 2..8 }
+
+    private val RawFormat.hasRanges: Boolean
+        get() = indexEnd > indexStart && indexStart > 0 && initEnd > 0
+
+    private fun rawToTrack(c: RawCaption) = CaptionTrack(
+        url = "${c.baseUrl}&fmt=vtt",
+        language = c.languageCode.ifBlank { "und" },
+        label = c.name.ifBlank { c.languageCode },
+        autoGenerated = c.isAuto,
+        mimeType = "text/vtt",
+    )
+
+    /** A fresh visitor id from the WEB client, cached for the session (desktop does the same). */
+    private var cachedVisitorData: String? = null
+    private suspend fun visitorData(@Suppress("UNUSED_PARAMETER") videoId: String): String? {
+        cachedVisitorData?.let { return it }
+        val vd = runCatching {
+            val r = com.streamtube.app.data.innertube.InnerTube.callRaw("visitor_id") {
+                putJsonObject("context") {
+                    putJsonObject("client") {
+                        put("clientName", "WEB")
+                        put("clientVersion", com.streamtube.app.data.innertube.InnerTube.WEB_VERSION)
+                    }
+                }
+            }
+            J.s(r, "/responseContext/visitorData")
+        }.getOrNull()
+        cachedVisitorData = vd
+        return vd
+    }
+
+    /** Caption tracks from the anonymous visionOS response (the one NewPipe reads). */
+    private suspend fun anonymousCaptions(id: String): List<CaptionTrack> {
+        val res = runCatching { PlayerAssistant.player(id, "VISIONOS", visitorData(id), null) }.getOrNull()
+        return res?.details?.captions?.map { rawToTrack(it) } ?: emptyList()
     }
 
     suspend fun comments(videoId: String): PagedResult<Comment> = io {
@@ -279,8 +430,10 @@ class YouTubeRepository {
             chapters = info.streamSegments.map { Chapter(it.title, it.startTimeSeconds.toLong(), it.previewUrl) },
             captions = info.subtitles.mapNotNull { s ->
                 val url = s.content ?: return@mapNotNull null
-                if (s.format?.suffix != "vtt") return@mapNotNull null
-                CaptionTrack(url, s.languageTag ?: "und", s.displayLanguageName ?: s.languageTag ?: "Unknown", s.isAutoGenerated, "text/vtt")
+                // The extractor hands out TTML by default; ExoPlayer plays WebVTT here.
+                // Its baseUrl already has &fmt= stripped, so swap the format, not append it.
+                val vtt = url.replace(Regex("&fmt=[^&]*"), "") + "&fmt=vtt"
+                CaptionTrack(vtt, s.languageTag ?: "und", s.displayLanguageName ?: s.languageTag ?: "Unknown", s.isAutoGenerated, "text/vtt")
             }.distinctBy { it.language + it.autoGenerated },
             storyboards = info.previewFrames.map {
                 StoryboardSet(it.urls, it.frameWidth, it.frameHeight, it.totalCount, it.durationPerFrame, it.framesPerPageX, it.framesPerPageY)

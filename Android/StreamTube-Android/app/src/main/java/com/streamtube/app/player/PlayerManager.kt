@@ -424,7 +424,10 @@ class PlayerManager(
             name.contains("AgeRestricted") -> "This video is age-restricted. The Android app can't play age-restricted videos yet, even when you're signed in."
             name.contains("Private") -> "This video is private."
             name.contains("Geographic") -> "This video isn't available in your country."
-            name.contains("ReCaptcha") || msg.contains("bot", true) -> "YouTube asked to confirm you're not a bot. Try again in a little while, or switch networks."
+            name.contains("ReCaptcha") || msg.contains("bot", true) ->
+                if (msg.contains("signed in", true) || msg.contains("sign in", true))
+                    "YouTube asked to confirm you're not a bot. Open the video while signed in (Settings → Account) and it plays as your account; the details cache was cleared."
+                else "YouTube asked to confirm you're not a bot. Sign in in Settings → Account, then reopen the video — playback retries as your account. Otherwise wait, or switch networks."
             name.contains("ContentNotAvailable") -> msg.ifBlank { "This video is unavailable." }
             e is java.io.IOException -> "Couldn't reach YouTube. Check your connection."
             else -> msg.ifBlank { "Something went wrong loading this video." }
