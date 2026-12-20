@@ -272,8 +272,8 @@ class AppUpdater(
     }
 
     companion object {
-        private const val REPO = "Avaneesh-Inamdar/Stream-Tube-Desktop"
-        private val ALLOWED_REPOS = listOf(REPO, "StreamTubeProject/Stream-Tube-Desktop")
+        private const val REPO = "pham-noah/LiteTube"
+        private val ALLOWED_REPOS = listOf(REPO, "Avaneesh-Inamdar/Stream-Tube-Desktop", "StreamTubeProject/Stream-Tube-Desktop")
 
         internal fun extractApkVersion(fileName: String): String? {
             val stem = fileName.removeSuffix(".apk").removeSuffix(".APK")
