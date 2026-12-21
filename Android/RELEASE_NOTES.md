@@ -1,11 +1,9 @@
-**LiteTube for Android 1.2.6 fixes the app header (it still said Stream Tube), adds the missing player buttons, reorganizes the player settings sheet into sections, and gives every setting a real description.**
+**LiteTube for Android 1.2.7 fixes the player gestures (double-tap seek and side swipes were dead in fullscreen) and makes the voice-over button hideable.**
 
-Download **LiteTube-Android-1.2.6.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
-
-### New
-- **Player buttons.** The player now has the buttons you can toggle in *Settings → Player → Player buttons*: sleep timer (opens the timer menu), comments (opens the comments panel), picture-in-picture, and lock mode (blocks accidental touches until you unlock). CC, autoplay, speed indicator, previous/next and SponsorBlock buttons can each be shown or hidden too.
-- **Player settings, sectioned.** The gear menu is grouped the way Flow groups it — Video, Playback, Audio, Captions, Overlay controls, Display — with Autoplay-next and a per-video SponsorBlock toggle (with segment count) inline.
-- **Real descriptions.** Every settings row now says what it does, in plain language.
+Download **LiteTube-Android-1.2.7.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
 
 ### Fixes
-- The app header read “Stream Tube” — it now reads **LiteTube**. (1.2.5 shipped with the old wordmark hardcoded in the top bar; the launcher label was already correct.)
+- **Double-tap to seek ±10s works again in fullscreen**, and left/right side swipes control brightness/volume again. A master “swipe gestures” switch was gating the whole gesture block, taps included — taps now always work in fullscreen; the switch only governs speed swipes. Double-tap also works with “Wait for double tap” off.
+- **Voice-over button can be hidden.** It is off by default now — turn it on (or off) in *Settings → Player → Player buttons → Voice-over button*. The button still appears while voice-over is active, loading, or has languages available, so you can always stop it.
+
+Everything from 1.2.6 is included: the LiteTube header, player buttons, the sectioned player settings sheet, and plain-language setting descriptions.

@@ -187,8 +187,8 @@ rather than stacked as patches.
 Get the latest build from the [Releases page](https://github.com/pham-noah/LiteTube/releases).
 If something doesn't work, please [open an issue](https://github.com/pham-noah/LiteTube/issues).
 
-**Android 8.0 or newer**: download `LiteTube-Android-1.2.6.apk` from the
-[latest Android release](https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.6)
+**Android 8.0 or newer**: download `LiteTube-Android-1.2.7.apk` from the
+[latest Android release](https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.7)
 and open it on your phone (allow installing from your browser or file manager when asked).
 The app updates itself after that. See [LiteTube for Android](#litetube-for-android).
 
@@ -268,7 +268,7 @@ the installer's SHA-256 before running it.
 
 ## LiteTube for Android
 
-The `Android/LiteTube-Android/` directory contains the native Android app (version `1.2.6`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**.
+The `Android/LiteTube-Android/` directory contains the native Android app (version `1.2.7`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**.
 
 <p align="center">
   <img src="docs/screenshots/android.png" alt="LiteTube Android — Watch Player" width="260" />
