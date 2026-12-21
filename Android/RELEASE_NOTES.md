@@ -1,19 +1,16 @@
-## LiteTube for Android 1.2.4
+**LiteTube for Android 1.2.5 brings the channel switcher to your phone — act as any of your brand channels without signing in again — together with the Flow settings suite, subscription groups, and a reorganized gesture settings page.**
 
-Download **StreamTube-Android-1.2.4.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
-
-This is the first LiteTube Android release. LiteTube is a fork of Stream Tube (https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop).
+Download **StreamTube-Android-1.2.5.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
 
 ### New
-- **Bot-wall playback is fixed.** When YouTube flags a network address and asks to "confirm you're not a bot", playback now retries as your signed-in account — TV sign-in token on the TV client first, then the browser session — instead of failing. Sign in once (TV code or browser) and playback no longer depends on your IP's reputation.
-- **Captions are back on every video.** The extractor hands out TTML by default and the app filtered for VTT, dropping every track. Tracks are now rewritten to WebVTT, and the signed path fills them from the visionOS track list.
-- **Watch Later, properly.** Open YouTube's Watch later from the library, save to it and remove from it, resume from YouTube's progress, with the cover and count kept per sign-in and actions localized. (#685)
-- **Voice-over.** The device text-to-speech engine can read the current caption track aloud while a video plays. (#559)
+- **Channel switcher.** In *Account*, your Google session now lists every channel it can act as — your own channel plus your brand accounts. Tap one and the app acts as that channel, no second sign-in. Desktop parity, same rules.
+- **Subscription groups.** Long-press a channel in Subscriptions to give it a group, then filter the feed by group (or Ungrouped), with optional group badges and a full-width card view.
+- **Flow player settings.** The gesture page is grouped into Taps, Swipe controls, Speed gestures, On-screen feedback and Row swipes — seek swipes with scrub preview, chapter skip, speed swipes, music side swipes, and swipe actions on queue, playlist and mini-bar rows. Plus grouped quality with tier labels, pinch-zoom modes, fullscreen zoom-to-fill, seek indicator and scrub preview styles, and overlay gates for the buttons this player has.
+- **Home and cards.** List view for Home, a "New videos" pill, refresh on re-tap, watched-progress bars you can turn off, card styles, date formats, and channel watched filtering.
+- **Shorts, tuned.** Playback modes (loop, pause, auto-advance), captions on by default, and separate Wi-Fi/mobile quality caps.
+- Smaller additions: mini-bar scale and skip controls, artwork cache size, Deep Flow sessions that pause history and scrobbling, sheet speed memory, download concurrency and codec bias, lock-screen player toggle, and AI-channel warning badges on cards.
 
-### Fixed
-- **Signed player ranges.** `initRange`/`indexRange` were swapped when mapping signed player responses, which could hand the player wrong segment ranges.
-- **Live chat, search, updates section, downloads and debug-update prompts** carry over the fixes from 1.2.3.
+### Fixes
+- The settings pages are reorganized into labelled groups instead of one long list, and controls that do nothing on this platform are no longer shown as if they worked — caption delay, stable volume and trim silence are desktop-only (Media3 has no APIs for them), and the README says so plainly.
 
-### Better
-- **Fullscreen opens and closes smoothly.** The video no longer stretches over the upright screen before it turns, and swiping down in fullscreen moves the video with your finger and springs back if you let go early.
-- **The floating mini player closes like YouTube's:** swipe it down off the screen, or fling it down. A short drag snaps it back.
+Contributors: the Flow settings port follows the Flow client's preference model; thanks to the Stream Tube upstream contributors whose ports ride along.
