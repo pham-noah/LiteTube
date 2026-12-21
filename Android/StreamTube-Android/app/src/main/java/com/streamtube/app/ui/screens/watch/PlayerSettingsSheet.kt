@@ -137,6 +137,9 @@ fun PlayerSettingsSheet(
                             else -> "Off"
                         }, isLandscape) { page = Page.Sleep }
                         ToggleRow(Icons.Outlined.Info, "Stats for nerds", showStats, isLandscape) { onStats(it); onDismiss() }
+                        if (container.settings.current.sbSubmitEnabled && container.settings.current.sbEnabled) {
+                            MenuRow(Icons.Outlined.Tune, "Submit segment here", "30s sponsor from now", isLandscape) { manager.submitSegmentAtPlayhead(); onDismiss() }
+                        }
                     }
                     Page.Quality -> {
                         Header("Quality", isLandscape) { page = Page.Main }
@@ -149,12 +152,20 @@ fun PlayerSettingsSheet(
                     }
                     Page.Speed -> {
                         Header("Playback speed", isLandscape) { page = Page.Main }
-                        var custom by remember { mutableFloatStateOf(state.speed) }
-                        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                            Text(Format.speed(custom), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.align(Alignment.CenterHorizontally))
-                            Slider(value = custom, onValueChange = { custom = (Math.round(it * 20) / 20f) }, valueRange = 0.25f..4f, onValueChangeFinished = { manager.setSpeed(custom) })
+                        val cfg = com.streamtube.app.ui.LocalContainer.current.settings.current
+                        if (cfg.speedSliderEnabled) {
+                            var custom by remember { mutableFloatStateOf(state.speed) }
+                            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                                Text(Format.speed(custom), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+                                Slider(value = custom, onValueChange = { custom = (Math.round(it * 20) / 20f) }, valueRange = 0.25f..4f, onValueChangeFinished = { manager.setSpeed(custom) })
+                            }
                         }
-                        listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f).forEach { s ->
+                        val chips = if (cfg.customSpeedsEnabled) {
+                            cfg.customSpeedPresets.split(',').mapNotNull { it.trim().toFloatOrNull() }.filter { it.isFinite() && it in 0.25f..4f }.ifEmpty { listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f) }
+                        } else {
+                            listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f)
+                        }
+                        chips.forEach { s ->
                             Choice(if (s == 1f) "Normal" else Format.speed(s), null, state.speed == s, isLandscape) { manager.setSpeed(s); onDismiss() }
                         }
                     }

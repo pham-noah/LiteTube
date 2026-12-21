@@ -3038,6 +3038,18 @@ impl PlayerView {
                 let cur = pl.speed;
                 let frac = speed_to_frac(cur);
                 let speed_b = self.speed_bounds.clone();
+                let snap = store::settings_snapshot();
+                let show_slider = snap.speed_slider_enabled;
+                let chip_speeds: Vec<f64> = if snap.custom_speeds_enabled && !snap.custom_speed_presets.is_empty() {
+                    // Flow's `custom_speed_presets`: the user's own chips when set.
+                    let mut v: Vec<f64> = snap.custom_speed_presets.iter().copied().map(|s| s.clamp(0.25, 4.0)).collect();
+                    v.retain(|s| s.is_finite());
+                    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                    v.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+                    if v.is_empty() { SPEED_CHIPS.to_vec() } else { v }
+                } else {
+                    SPEED_CHIPS.to_vec()
+                };
                 // the sign is drawn, not typeset: font glyphs for "−" and "+" differ in
                 // width and height, so they looked off-centre in the circle
                 let round_btn = |id: &'static str, plus: bool| {
@@ -3082,7 +3094,7 @@ impl PlayerView {
                             cx.notify();
                         }),
                     );
-                let chips = div().flex().gap(px(10.)).px_4().pb_4().children(SPEED_CHIPS.iter().map(|&s| {
+                let chips = div().flex().gap(px(10.)).px_4().pb_4().children(chip_speeds.iter().map(|&s| {
                     let on = (cur - s).abs() < 0.001;
                     div()
                         .flex_1()
@@ -3107,22 +3119,24 @@ impl PlayerView {
                                 .child(chip_label(s))
                                 .on_click(cx.listener(move |t, _, _, cx| t.player.update(cx, |p, cx| { p.set_speed(s); cx.notify() }))),
                         )
-                        .when(s == 1.0, |d| d.child(div().text_size(px(11.)).text_color(hsla(0., 0., 1., 0.8)).child(translate("Normal"))))
+                        .when((s - 1.0).abs() < 0.001, |d| d.child(div().text_size(px(11.)).text_color(hsla(0., 0., 1., 0.8)).child(translate("Normal"))))
                 }));
                 panel = panel
                     .child(header("Playback speed", Menu::Main, cx))
                     .child(div().pt_4().text_center().text_size(px(18.)).font_weight(FontWeight::BOLD).text_color(white()).child(format!("{cur:.2}x")))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_4()
-                            .px_4()
-                            .py_4()
-                            .child(round_btn("s-dec", false).on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed((s - 0.05).max(SLIDER_MIN)); cx.notify() }))))
-                            .child(slider)
-                            .child(round_btn("s-inc", true).on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s + 0.05); cx.notify() })))),
-                    )
+                    .when(show_slider, |panel| {
+                        panel.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_4()
+                                .px_4()
+                                .py_4()
+                                .child(round_btn("s-dec", false).on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed((s - 0.05).max(SLIDER_MIN)); cx.notify() }))))
+                                .child(slider)
+                                .child(round_btn("s-inc", true).on_click(cx.listener(|t, _, _, cx| t.player.update(cx, |p, cx| { let s = p.speed; p.set_speed(s + 0.05); cx.notify() })))),
+                        )
+                    })
                     .child(chips);
             }
             Menu::Captions => {

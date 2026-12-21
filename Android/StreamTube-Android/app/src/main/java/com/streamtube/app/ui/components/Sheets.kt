@@ -266,6 +266,7 @@ fun DownloadDialog(video: VideoItem, onDismiss: () -> Unit) {
     val qualities = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
     var quality by remember { mutableIntStateOf(s.dlQuality) }
     var audio by remember { mutableStateOf(s.dlAudioOnly) }
+    var subs by remember { mutableStateOf(s.downloadAskEveryTime) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Download") },
@@ -282,6 +283,10 @@ fun DownloadDialog(video: VideoItem, onDismiss: () -> Unit) {
                         Text(if (q >= 2160) "${q}p (4K)" else "${q}p")
                     }
                 }
+                if (s.downloadAskEveryTime) Row(Modifier.fillMaxWidth().clickable { subs = !subs }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Also download subtitles", modifier = Modifier.weight(1f))
+                    Switch(subs, { subs = it })
+                }
                 Text(
                     "If a quality isn't available, the closest lower one is used.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
@@ -291,7 +296,7 @@ fun DownloadDialog(video: VideoItem, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 // The app scope: closing the dialog would cancel a scope of its own before the download is queued.
-                c.scope.launch { c.downloads.enqueue(video, audio, quality) }
+                c.scope.launch { c.downloads.enqueue(video, audio, quality, includeSubs = if (s.downloadAskEveryTime) subs else s.downloadSubtitleFile) }
                 actions.toast("Download started", "View") { actions.openDownloads() }
                 onDismiss()
             }) { Text("Download") }

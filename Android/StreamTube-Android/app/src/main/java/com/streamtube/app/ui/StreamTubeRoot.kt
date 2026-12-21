@@ -141,8 +141,12 @@ fun StreamTubeRoot(container: AppContainer, hooks: ActivityHooks, links: Flow<St
 
         LaunchedEffect(Unit) {
             container.updater.cleanupDownloadedApks()
-            if (settings.checkUpdates) {
+            if (settings.checkUpdates || settings.updatePageOnLaunch) {
                 container.updater.checkForUpdate(manual = false)
+                // Flow's update_page_on_launch: show the update page at startup when one is available.
+                if (settings.updatePageOnLaunch && container.updater.state.value is com.streamtube.app.data.update.UpdateState.Available) {
+                    container.updater.openDialog()
+                }
             }
         }
 
@@ -224,6 +228,8 @@ fun StreamTubeRoot(container: AppContainer, hooks: ActivityHooks, links: Flow<St
         val hasPlayer = playerState.current != null
         LaunchedEffect(hasPlayer) {
             if (hasPlayer) {
+                // Flow's open_videos_fullscreen: entering the player starts fullscreen.
+                if (settings.openVideosFullscreen && playerState.aspectRatio >= 0.95f) sheet.fullscreen = true
                 hooks.ensureMediaSession()
                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -251,7 +257,7 @@ fun StreamTubeRoot(container: AppContainer, hooks: ActivityHooks, links: Flow<St
         CompositionLocalProvider(LocalContainer provides container, LocalAccount provides account, LocalSettings provides settings, LocalActions provides actions, LocalTabReselect provides reselect) {
             if (hooks.isInPictureInPicture && hasPlayer) {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    VideoSurface(manager.player, Modifier.fillMaxSize(), captionScale = settings.captionScale * 0.8f, captionBackground = settings.captionBackground)
+                    VideoSurface(manager.player, Modifier.fillMaxSize(), captionScale = settings.captionScale * 0.8f, captionBackground = settings.captionBackground, captionBold = settings.captionBold)
                 }
                 return@CompositionLocalProvider
             }

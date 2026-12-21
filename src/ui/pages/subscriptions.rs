@@ -53,7 +53,13 @@ impl FeedPage {
             loading_older: false,
         };
         s.load_cached();
-        let stale = s.feed.updated_at.map(|t| crate::api::json::now() - t > 30 * 60).unwrap_or(true);
+        // Flow's `subscription_check_interval_minutes`: how stale the cache
+        // may be before opening refreshes it (0 keeps the 30-minute default).
+        let interval = {
+            let m = store::settings_snapshot().subscription_check_interval_minutes;
+            if m == 0 { 30 * 60 } else { (m as i64) * 60 }
+        };
+        let stale = s.feed.updated_at.map(|t| crate::api::json::now() - t > interval).unwrap_or(true);
         if !crate::incognito::active() && (crate::api::auth::signed_in() || (stale && !store::subscriptions().is_empty())) {
             s.refresh(cx);
         }
@@ -179,6 +185,11 @@ impl FeedPage {
                 }
                 if failed > 0 && profile == this.profile {
                     toast(cx, tf!("{0} channels could not be refreshed", failed));
+                }
+                // Flow's `channel_auto_download_enabled`: queue the new uploads
+                // the refresh found (collected on the worker threads).
+                for item in crate::feed::take_pending_auto_downloads() {
+                    crate::downloads::start_thread(item, None, cx);
                 }
                 cx.notify();
             });
@@ -319,8 +330,10 @@ impl Render for FeedPage {
                     .when_some(self.feed.updated_at.filter(|_| !self.refreshing), |d, t| d.child(div().text_xs().text_color(p.text2).child(tf!("Updated {0}", crate::api::json::relative_from_ts(t)))))
                     .when(self.refreshing, |d| d.child(div().text_xs().text_color(p.text2).child(if total == 0 { t("Refreshing…").to_string() } else { tf!("Refreshing {0}/{1}…", done, total) })))
                     .child(
-                        pill("hide-watched", Some(if s.hide_watched_in_feed { "eye-off" } else { "eye" }), if s.hide_watched_in_feed { "Watched hidden" } else { "Hide watched" }, cx).on_click(|_, _, cx| {
-                            store::update_settings(|s| s.hide_watched_in_feed ^= true);
+                        pill("hide-watched", Some(if s.hide_watched_subscriptions { "eye-off" } else { "eye" }), if s.hide_watched_subscriptions { "Watched hidden" } else { "Hide watched" }, cx).on_click(|_, _, cx| {
+                            // Flow's `hide_watched_subscriptions`: this page's
+                            // own toggle (Home keeps `hide_watched_in_feed`).
+                            store::update_settings(|s| s.hide_watched_subscriptions ^= true);
                             cx.refresh_windows();
                         }),
                     )
@@ -328,11 +341,25 @@ impl Render for FeedPage {
                     .child(pill("manage", Some("users"), "Manage", cx).on_click(|_, window, cx| navigate(Route::Channels, window, cx))),
             );
         let videos = self.feed.videos.clone();
+        let unplayable: std::collections::HashSet<String> = if s.hide_unplayable_subscriptions {
+            store::unplayable_channels().into_iter().collect()
+        } else {
+            std::collections::HashSet::new()
+        };
         let filtered = videos.iter().enumerate()
             .filter(|(_, v)| !store::is_filtered(v, &s))
-            .filter(|(_, v)| !(s.hide_watched_in_feed && is_watched(&v.id, cx)))
+            .filter(|(_, v)| !(s.hide_watched_subscriptions && is_watched(&v.id, cx)))
+            .filter(|(_, v)| {
+                v.channel_id.as_ref().is_none_or(|cid| !unplayable.contains(cid))
+            })
             .filter(|(_, v)| match kind {
-                Kind::All => true,
+                // Flow's `subscription_show_*`: which kinds the All view includes.
+                Kind::All => {
+                    (!v.is_short || s.subscription_show_shorts)
+                        && (!v.is_live || s.subscription_show_live)
+                        && (!v.is_upcoming || s.subscription_show_upcoming)
+                        && ((v.is_short || v.is_live || v.is_upcoming) || s.subscription_show_videos)
+                }
                 Kind::Videos => !v.is_short && !v.is_live,
                 Kind::Shorts => v.is_short,
                 Kind::Live => v.is_live || v.is_upcoming,

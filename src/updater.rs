@@ -165,6 +165,10 @@ fn set_status(st: Status, cx: &mut App) {
 /// Checks GitHub. `manual` reports "up to date" and errors; the startup check stays
 /// quiet unless there is something new (and not skipped).
 pub fn check_now(manual: bool, cx: &mut App) {
+    check_now_with_page(manual, false, cx);
+}
+
+fn check_now_with_page(manual: bool, page_at_launch: bool, cx: &mut App) {
     if matches!(cx.default_global::<Updates>().status, Status::Downloading(_, _)) || BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -176,7 +180,9 @@ pub fn check_now(manual: bool, cx: &mut App) {
             Ok(Some(rel)) => {
                 let skipped = store::kv_get("update_skip").as_deref() == Some(rel.tag.as_str());
                 set_status(Status::Available(rel.clone()), cx);
-                if manual || !skipped {
+                // Flow's `update_page_on_launch`: at startup, open the update
+                // page instead of only leaving the notice in Settings.
+                if manual || page_at_launch || !skipped {
                     show_dialog(cx);
                 }
             }
@@ -211,9 +217,10 @@ pub fn check_on_startup(cx: &mut App) {
     if !store::settings_snapshot().check_updates {
         return;
     }
+    let page_at_launch = store::settings_snapshot().update_page_on_launch;
     cx.spawn(async move |cx| {
         cx.background_executor().timer(std::time::Duration::from_secs(6)).await;
-        let _ = cx.update(|cx| check_now(false, cx));
+        let _ = cx.update(|cx| check_now_with_page(false, page_at_launch, cx));
     })
     .detach();
 }

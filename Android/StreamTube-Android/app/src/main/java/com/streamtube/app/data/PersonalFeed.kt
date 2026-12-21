@@ -115,6 +115,19 @@ class PersonalFeed(
 
     private fun usable(v: VideoItem) = v.id !in watched && v.id !in shown && !v.isUpcoming
 
+    /**
+     * Whether [video][1] counts as watched at threshold [pct]% (Flow's
+     * `watched_threshold`): a local helper for feed screens that have the
+     * progress map but not [PersonalFeed]'s already-filtered set.
+     */
+    companion object {
+        fun isWatchedAt(positionMs: Long, durationSec: Int, pct: Int): Boolean {
+            if (durationSec <= 0) return false
+            val fraction = pct.coerceIn(1, 100) / 100f
+            return positionMs / 1000f >= durationSec * fraction
+        }
+    }
+
     private fun roundRobin(pools: List<MutableList<VideoItem>>): List<VideoItem> {
         val out = LinkedHashMap<String, VideoItem>()
         var progressed = true

@@ -90,6 +90,7 @@ fun DownloadsScreen() {
     var chip by rememberSaveable { mutableStateOf(0) }
     var confirmDelete by remember { mutableStateOf<DownloadEntity?>(null) }
     val scope = rememberCoroutineScope()
+    val dlSettings = com.streamtube.app.ui.LocalSettings.current
 
     fun openExternally(d: DownloadEntity) {
         val uri = c.downloads.uriFor(d) ?: return
@@ -134,7 +135,7 @@ fun DownloadsScreen() {
                         onOpenExternally = { openExternally(d) },
                         onShare = { shareFile(d) },
                         onRetry = { scope.launch { c.downloads.retry(d) } },
-                        onDelete = { confirmDelete = d },
+                        onDelete = { if (dlSettings.downloadsConfirmDelete) confirmDelete = d else scope.launch { c.downloads.delete(d) } },
                     )
                 }
             }

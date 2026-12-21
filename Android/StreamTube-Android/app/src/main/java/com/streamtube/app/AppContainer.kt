@@ -28,7 +28,15 @@ class AppContainer(val context: Context) {
     val account = com.streamtube.app.data.account.AccountRepository(secureStore(context))
     val youtube = YouTubeRepository(account)
     val library = LibraryRepository(db, settings)
-    val feed = FeedRepository(db, youtube)
+    val feed = FeedRepository(db, youtube, settings)
+    init {
+        // Flow's channel_auto_download_enabled: queue new uploads seen during a refresh.
+        feed.onNewUploads = { fresh ->
+            if (settings.current.channelAutoDownloadEnabled) {
+                scope.launch { fresh.forEach { runCatching { downloads.enqueue(it, false, settings.current.dlQuality) } } }
+            }
+        }
+    }
     val sponsorBlock = SponsorBlock()
     val dislikes = ReturnYouTubeDislike()
     val deArrow = DeArrow()

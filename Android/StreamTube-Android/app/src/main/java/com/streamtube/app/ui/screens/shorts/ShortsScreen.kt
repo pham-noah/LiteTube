@@ -109,6 +109,7 @@ import com.streamtube.app.util.Format
 import com.streamtube.app.util.speed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -160,8 +161,13 @@ class ShortsViewModel(private val c: AppContainer, session: ShortsSession?) : Vi
         val (list, next) = c.account.webAuth()?.let { auth -> runCatching { web.shortsFeed(token, seedNow, auth) }.getOrNull() }
             ?: web.shortsFeed(token, seedNow, null)
         token = next
-        val blocked = c.settings.current.let { s -> s.blockedKeywords }
-        return list.filter { v -> blocked.none { k -> v.title.contains(k, ignoreCase = true) } }
+        val s = c.settings.current
+        val blocked = s.blockedKeywords
+        val prog: Map<String, Float> = if (s.hideWatchedShorts) runCatching { c.library.progress.first() }.getOrDefault(emptyMap()) else emptyMap()
+        return list.filter { v ->
+            blocked.none { k -> v.title.contains(k, ignoreCase = true) } &&
+                !(s.hideWatchedShorts && (prog[v.id] ?: 0f) >= s.watchedThresholdPct.coerceIn(1, 100) / 100f)
+        }
     }
 
     /** Keeps the feed going from YouTube's Shorts sequence (related Shorts as a fallback). */

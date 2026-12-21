@@ -34,15 +34,23 @@ pub fn sort_feed(v: &mut Vec<VideoItem>) {
     v.retain(|x| seen.insert(x.id.clone()));
 }
 
-fn fetch_channel(sub: &Subscription, full: bool, shorts: bool, live: bool) -> Option<Vec<VideoItem>> {
+/// Fetches one channel's Videos tab. Returns the channel info too so a
+/// successful refresh can keep the subscription row fresh.
+fn fetch_channel_full(
+    sub: &Subscription,
+    full: bool,
+    shorts: bool,
+    live: bool,
+) -> Option<(Vec<VideoItem>, Option<crate::api::types::ChannelItem>)> {
     let mut out: Vec<VideoItem> = Vec::new();
     let mut ok = false;
+    let mut info: Option<crate::api::types::ChannelItem> = None;
     if full {
         if let Ok(p) = innertube::channel(&sub.channel_id, Some(VIDEOS_TAB)) {
             ok = true;
-            // refresh name/avatar in subscription list
             if !p.info.name.is_empty() {
                 store::subscribe(&sub.channel_id, &p.info.name, p.info.avatar.as_deref());
+                info = Some(p.info.clone());
             }
             let rss_dates = None::<()>;
             let _ = rss_dates;
@@ -93,7 +101,20 @@ fn fetch_channel(sub: &Subscription, full: bool, shorts: bool, live: bool) -> Op
             v.channel_avatar = sub.avatar.clone();
         }
     }
-    Some(out)
+    Some((out, info))
+}
+
+fn fetch_channel(sub: &Subscription, full: bool, shorts: bool, live: bool) -> Option<Vec<VideoItem>> {
+    fetch_channel_full(sub, full, shorts, live).map(|(v, _)| v)
+}
+
+/// New uploads found by a feed refresh with `channel_auto_download_enabled`
+/// on (Flow's `channel_auto_download_enabled`). Workers can't touch GPUI, so
+/// they collect here; the caller drains this on the UI thread after refresh.
+static PENDING_AUTO_DOWNLOADS: std::sync::Mutex<Vec<VideoItem>> = std::sync::Mutex::new(Vec::new());
+
+pub fn take_pending_auto_downloads() -> Vec<VideoItem> {
+    std::mem::take(&mut PENDING_AUTO_DOWNLOADS.lock().unwrap())
 }
 
 /// Refreshes the feed for all (or filtered) subscriptions. `progress(done, total)` is called from worker threads.
@@ -110,19 +131,46 @@ pub fn refresh(channel_filter: Option<Vec<String>>, progress: impl Fn(usize, usi
     let next = Arc::new(AtomicUsize::new(0));
     let done = Arc::new(AtomicUsize::new(0));
     let failed = Arc::new(AtomicUsize::new(0));
+    let failed_ids = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let progress = Arc::new(progress);
     let workers = 8.min(total.max(1));
     let mut handles = Vec::new();
+    let auto_download = s.channel_auto_download_enabled && channel_filter.is_none();
     for _ in 0..workers {
-        let (subs, next, done, failed, progress) = (subs.clone(), next.clone(), done.clone(), failed.clone(), progress.clone());
+        let (subs, next, done, failed, failed_ids, progress) = (
+            subs.clone(),
+            next.clone(),
+            done.clone(),
+            failed.clone(),
+            failed_ids.clone(),
+            progress.clone(),
+        );
         handles.push(std::thread::spawn(move || {
             loop {
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 let Some(sub) = subs.get(i) else { break };
-                match fetch_channel(sub, full, shorts, live) {
-                    Some(v) => store::feed_cache_put(&sub.channel_id, &v),
+                match fetch_channel_full(sub, full, shorts, live) {
+                    Some((v, _info)) => {
+                        // Flow's `channel_auto_download_enabled`: collect genuinely
+                        // new uploads (not seen in the previous cache); the caller
+                        // queues them on the UI thread via `take_pending_auto_downloads`.
+                        // Shorts/live/upcoming are left alone.
+                        if auto_download {
+                            let known: std::collections::HashSet<String> = store::feed_cache_get(&sub.channel_id)
+                                .map(|(old, _)| old.into_iter().map(|x| x.id).collect())
+                                .unwrap_or_default();
+                            for item in &v {
+                                if item.is_short || item.is_live || item.is_upcoming || known.contains(&item.id) {
+                                    continue;
+                                }
+                                PENDING_AUTO_DOWNLOADS.lock().unwrap().push(item.clone());
+                            }
+                        }
+                        store::feed_cache_put(&sub.channel_id, &v);
+                    }
                     None => {
                         failed.fetch_add(1, Ordering::SeqCst);
+                        failed_ids.lock().unwrap().push(sub.channel_id.clone());
                     }
                 }
                 let d = done.fetch_add(1, Ordering::SeqCst) + 1;
@@ -132,6 +180,9 @@ pub fn refresh(channel_filter: Option<Vec<String>>, progress: impl Fn(usize, usi
     }
     for h in handles {
         let _ = h.join();
+    }
+    if let Ok(ids) = failed_ids.lock() {
+        store::set_unplayable_channels(&ids);
     }
     let filter = channel_filter.as_deref();
     let (feed, _) = cached_feed(filter);

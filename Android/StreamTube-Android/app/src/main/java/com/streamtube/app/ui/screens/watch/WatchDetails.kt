@@ -288,7 +288,7 @@ fun WatchDetails(
                 }
             }
         }
-        if (!settings.hideRelated) {
+        if (!settings.hideRelated && settings.showRelatedVideos) {
             if (d == null && state.error == null) items(3) { VideoCardSkeleton() }
             items(related, key = { "r" + it.id }) { r -> VideoCard(r, Modifier.animateItem()) }
         }

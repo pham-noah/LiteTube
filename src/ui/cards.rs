@@ -33,7 +33,13 @@ pub fn is_watched(id: &str, cx: &App) -> bool {
     if crate::incognito::active() {
         return false;
     }
-    cx.try_global::<Watched>().map(|w| w.0.contains_key(id)).unwrap_or(false)
+    let Some(w) = cx.try_global::<Watched>() else { return false };
+    w.0.get(id).is_some_and(|(p, d)| store::is_watched(*p, *d))
+}
+
+/// Whether the card's progress bar should show (Flow's `show_watch_progress`).
+pub fn show_progress_bar(cx: &App) -> bool {
+    store::settings_snapshot().show_watch_progress
 }
 
 // ───────────────────────── DeArrow lazy lookups ─────────────────────────
@@ -46,6 +52,19 @@ fn pending() -> &'static Mutex<HashSet<String>> {
 /// Returns (title, thumbnail) possibly replaced by DeArrow.
 pub fn branded(v: &VideoItem, cx: &mut App) -> (String, String) {
     branded_with(v, &store::settings_snapshot(), cx)
+}
+
+/// Whether this card's thumbnail came from DeArrow (for the small badge,
+/// Flow's `dearrow_badge_enabled`). Cheap: only true when a cached branding
+/// has a thumbnail time and thumbnails are actually being replaced.
+pub fn dearrow_replaced_thumbnail(v: &VideoItem, url: &str, s: &store::Settings) -> bool {
+    if !s.dearrow_thumbnails || !s.dearrow_badge_enabled {
+        return false;
+    }
+    if url == v.thumbnail {
+        return false;
+    }
+    crate::api::services::branding_cached(&v.id).is_some_and(|b| b.is_some_and(|b| b.thumbnail_time.is_some()))
 }
 
 fn branded_with(v: &VideoItem, s: &store::Settings, cx: &mut App) -> (String, String) {
@@ -156,7 +175,7 @@ fn badge(v: &VideoItem, cx: &App) -> Option<AnyElement> {
 
 pub fn thumbnail(v: &VideoItem, url: String, w: Pixels, h: Pixels, radius: Pixels, cx: &App) -> Div {
     let p = pal(cx);
-    let progress = watched_progress(&v.id, cx);
+    let progress = if show_progress_bar(cx) { watched_progress(&v.id, cx) } else { None };
     let radius = radius * thumbnail_corner_scale();
     div()
         .relative()
@@ -182,6 +201,21 @@ pub fn thumbnail(v: &VideoItem, url: String, w: Pixels, h: Pixels, radius: Pixel
         })
         .child(crate::player::preview::slot_marker(&v.id, cx))
         .children(badge(v, cx))
+        .when(dearrow_replaced_thumbnail(v, &url, &store::settings_snapshot()), |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top_1()
+                    .left_1()
+                    .px_1()
+                    .rounded_sm()
+                    .bg(hsla(0., 0., 0., 0.8))
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(white())
+                    .child("DeArrow"),
+            )
+        })
         .when_some(progress.filter(|p| *p > 0.01), |d, pr| {
             d.child(
                 // a rectangle would stick out past the rounded bottom corners, so the bar

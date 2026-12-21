@@ -19,6 +19,7 @@ fun VideoSurface(
     zoom: Boolean = false,
     captionScale: Float = 1f,
     captionBackground: Boolean = true,
+    captionBold: Boolean = true,
     showCaptions: Boolean = true,
 ) {
     AndroidView(
@@ -43,7 +44,7 @@ fun VideoSurface(
                         Color.TRANSPARENT,
                         if (captionBackground) CaptionStyleCompat.EDGE_TYPE_NONE else CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                         Color.BLACK,
-                        Typeface.create("sans-serif-medium", Typeface.NORMAL),
+                        Typeface.create(if (captionBold) "sans-serif-medium" else "sans-serif", if (captionBold) Typeface.BOLD else Typeface.NORMAL),
                     )
                 )
             }

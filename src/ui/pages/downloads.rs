@@ -75,7 +75,7 @@ impl Render for DownloadsPage {
                         let p2 = path.clone();
                         d.child(pill(SharedString::from(format!("dlo-{id}")), Some("play"), "Open", cx).on_click(move |_, _, cx| crate::downloads::open_file(&path, cx)))
                             .child(icon_button(SharedString::from(format!("dlf-{id}")), "folder-open", cx).on_click(move |_, _, cx| crate::ui::app::reveal_in_folder(&p2, cx)))
-                            .child(icon_button(SharedString::from(format!("dld-{id}")), "trash-2", cx).on_click(move |_, _, cx| crate::downloads::delete_file(id, cx)))
+                            .child(icon_button(SharedString::from(format!("dld-{id}")), "trash-2", cx).on_click(cx.listener(move |_, _, window, cx| crate::downloads::request_delete(id, window, cx))))
                     })
                     .when(!running, |d| d.child(icon_button(SharedString::from(format!("dlr-{id}")), "x", cx).on_click(move |_, _, cx| crate::downloads::remove(id, cx)))),
             );

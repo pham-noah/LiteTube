@@ -2735,6 +2735,15 @@ impl AppView {
         }
         // Don't keep stale watch pages in history for the same video
         self.history.push((old_route, old_page));
+        // Flow's `open_videos_fullscreen`: a video opened from a non-video page
+        // enters fullscreen (only when not already in it, e.g. a session restore).
+        if matches!(self.route, Route::Watch { .. })
+            && store::settings_snapshot().open_videos_fullscreen
+            && !cx.global::<UiState>().fullscreen
+            && !window.is_fullscreen()
+        {
+            toggle_fullscreen(window, cx);
+        }
         if self.history.len() > 40 {
             self.history.remove(0);
         }
@@ -3471,7 +3480,13 @@ impl AppView {
         self.show_suggestions = false;
         self.sel_suggestion = None;
         self.search.update(cx, |s, cx| s.set_value(q.clone(), window, cx));
-        window.focus(&self.focus, cx);
+        // Flow's `search_auto_keyboard`: keep the keyboard up on the results page.
+        if store::settings_snapshot().search_auto_keyboard {
+            let fh = self.search.read(cx).focus_handle(cx);
+            window.focus(&fh, cx);
+        } else {
+            window.focus(&self.focus, cx);
+        }
         // Direct links
         if let Some(r) = innertube::parse_youtube_url(&q) {
             let route = match r {

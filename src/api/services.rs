@@ -175,6 +175,10 @@ fn dearrow_thumbnail_time(e: &Value) -> Option<f64> {
     }
     let random = e.get("randomTime").and_then(Value::as_f64)?;
     let duration = e.get("videoDuration").and_then(Value::as_f64)?;
+    // Flow's `dearrow_random_frame`: off keeps YouTube's thumbnail instead.
+    if !crate::store::settings_snapshot().dearrow_random_frame {
+        return None;
+    }
     Some(random * duration).filter(|t| usable(*t))
 }
 

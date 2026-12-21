@@ -268,6 +268,9 @@ private fun generalItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
             context.getString(R.string.settings_nav_labels), context.getString(R.string.settings_nav_labels_on), context.getString(R.string.settings_nav_labels_off),
             s.showNavLabels, icon = Icons.AutoMirrored.Outlined.Label,
         ) { e.set(K.showNavLabels, it) },
+        PrefItem.Toggle("Channel opens on Videos", "Channel pages open on the Videos tab (Flow)", "Channel pages open on Home", s.channelOpensOnVideos) { e.set(K.channelOpensOnVideos, it) },
+        PrefItem.Toggle("Feed autoplay previews", "Muted previews play in feeds (Flow)", "Static thumbnails only", s.feedAutoplay) { e.set(K.feedAutoplay, it) },
+        PrefItem.Toggle("Remember brightness per video", "Player brightness is kept per video (Flow)", "Brightness resets each video", s.rememberBrightnessEnabled) { e.set(K.rememberBrightnessEnabled, it) },
         PrefItem.Group(context.getString(R.string.settings_language_group)),
         PrefItem.Action(
             context.getString(R.string.settings_app_language),
@@ -320,6 +323,11 @@ private fun contentItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Toggle("Hide live streams", "Live streams are hidden from feeds", "Live streams are shown", s.hideLive) { e.set(K.hideLive, it) },
         PrefItem.Toggle("Hide upcoming / premieres", "Scheduled videos are hidden", "Scheduled videos are shown", s.hideUpcoming) { e.set(K.hideUpcoming, it) },
         PrefItem.Toggle("Hide watched videos", "Videos in your history are hidden from feeds", "Watched videos show a progress bar", s.hideWatched) { e.set(K.hideWatched, it) },
+        PrefItem.Choice("Watched threshold", listOf("50%", "75%", "90%", "95%", "100%"), listOf(50, 75, 90, 95, 100).indexOf(s.watchedThresholdPct).coerceAtLeast(2), description = "How much of a video must play to count as watched (Flow).") { e.set(K.watchedThresholdPct, listOf(50, 75, 90, 95, 100)[it]) },
+        PrefItem.Toggle("Show watch progress", "Progress bars show on tiles", "No progress bars", s.showWatchProgress) { e.set(K.showWatchProgress, it) },
+        PrefItem.Toggle("Hide watched Shorts", "Watched Shorts are hidden from the Shorts feed", "Watched Shorts still show", s.hideWatchedShorts) { e.set(K.hideWatchedShorts, it) },
+        PrefItem.Toggle("Count imported history as watched", "Account history imports count as watched", "Imported entries start unwatched", s.countImportedAsWatched) { e.set(K.countImportedAsWatched, it) },
+        PrefItem.Toggle("Remove watched from Watch later", "Finished videos leave Watch later", "Videos stay in Watch later", s.removeWatchedFromWatchLater) { e.set(K.removeWatchedFromWatchLater, it) },
         PrefItem.Group(e.context.getString(R.string.settings_group_video_details)),
         PrefItem.Toggle("Hide channel avatars", "Feeds show no channel pictures", "Channel pictures are shown", s.hideChannelAvatars) { e.set(K.hideChannelAvatars, it) },
         PrefItem.Toggle("Hide view counts", "View counts are hidden", "View counts are shown", s.hideViewCounts) { e.set(K.hideViewCounts, it) },
@@ -327,6 +335,10 @@ private fun contentItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Group(e.context.getString(R.string.settings_group_watch_page)),
         PrefItem.Toggle("Hide comments", "The comments section is hidden", "Comments are shown", s.hideComments) { e.set(K.hideComments, it) },
         PrefItem.Toggle("Hide related videos", "No suggestions under the video", "Related videos are shown", s.hideRelated) { e.set(K.hideRelated, it) },
+        PrefItem.Toggle("Show related videos", "Related videos are shown under the video", "Related videos are hidden (Flow)", s.showRelatedVideos) { e.set(K.showRelatedVideos, it) },
+        PrefItem.Toggle("Live chat", "Live chat shows on live streams", "No live chat panel (Flow)", s.liveChatEnabled) { e.set(K.liveChatEnabled, it) },
+        PrefItem.Toggle("Search keyboard stays up", "The search box keeps focus and keyboard (Flow)", "Keyboard closes after searching", s.searchAutoKeyboard) { e.set(K.searchAutoKeyboard, it) },
+        PrefItem.Toggle("Remind about upcoming videos", "Premieres from subscriptions are highlighted (Flow)", "No premiere reminders", s.upcomingVideoReminders) { e.set(K.upcomingVideoReminders, it) },
         PrefItem.Toggle("Hide description", "The description box is hidden", "The description box is shown", s.hideDescription) { e.set(K.hideDescription, it) },
         PrefItem.Toggle("Hide chapters", "Chapters are hidden from the page and the seek bar", "Chapters are shown", s.hideChapters) { e.set(K.hideChapters, it) },
         PrefItem.Group(e.context.getString(R.string.settings_group_filters)),
@@ -339,6 +351,14 @@ private fun contentItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         ) {
             if (s.notInterested.isNotEmpty()) { e.set(K.notInterested, emptySet()); e.actions.toast("Those videos can show up in your feeds again") }
         },
+        PrefItem.Group("Subscriptions feed"),
+        PrefItem.Toggle("Show videos in Subscriptions", "Regular videos appear on the All view (Flow)", "Only Shorts/live/upcoming", s.subscriptionShowVideos) { e.set(K.subscriptionShowVideos, it) },
+        PrefItem.Toggle("Show Shorts in Subscriptions", "Shorts appear on the All view (Flow)", "No Shorts on the All view", s.subscriptionShowShorts) { e.set(K.subscriptionShowShorts, it) },
+        PrefItem.Toggle("Show live in Subscriptions", "Live streams appear on the All view (Flow)", "No live streams on the All view", s.subscriptionShowLive) { e.set(K.subscriptionShowLive, it) },
+        PrefItem.Toggle("Show upcoming in Subscriptions", "Upcoming premieres appear on the All view (Flow)", "No upcoming on the All view", s.subscriptionShowUpcoming) { e.set(K.subscriptionShowUpcoming, it) },
+        PrefItem.Toggle("Hide unplayable subscriptions", "Channels whose feed never loads are hidden (Flow)", "All subscribed channels show", s.hideUnplayableSubscriptions) { e.set(K.hideUnplayableSubscriptions, it) },
+        PrefItem.Toggle("Auto-download new uploads", "New subscription uploads download automatically (Flow)", "Downloads only on request", s.channelAutoDownloadEnabled) { e.set(K.channelAutoDownloadEnabled, it) },
+        PrefItem.Choice("Subscription check interval", listOf("On open (30 min)", "15 minutes", "1 hour", "6 hours", "Daily"), listOf(0, 15, 60, 360, 1440).indexOf(s.subscriptionCheckIntervalMinutes).coerceAtLeast(0), description = "How often subscription feeds refresh (Flow).") { e.set(K.subscriptionCheckIntervalMinutes, listOf(0, 15, 60, 360, 1440)[it]) },
     )
 }
 
@@ -366,6 +386,19 @@ private fun playerItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Toggle("Force original audio", "Plays the original language instead of auto-dubbed tracks", "Uses YouTube's default audio track", s.forceOriginalAudio) { e.set(K.forceOriginalAudio, it) },
         PrefItem.Toggle("Stable volume", "Quiet videos are raised to the same level as loud ones (Flow's setting)", "Only loud peaks are kept in check", s.stableVolume) { e.set(K.stableVolume, it) },
         PrefItem.Choice("Trim silence", listOf("Off", "1 second", "2 seconds", "5 seconds"), listOf(0, 1, 2, 5).indexOf(s.trimSilenceSec).coerceAtLeast(0), description = "Shorten silences at the start and end of the audio, roughly (Flow's Skip silence).") { e.set(K.trimSilenceSec, listOf(0, 1, 2, 5)[it]) },
+        PrefItem.Toggle("Start videos paused", "Videos open paused (Flow)", "Videos play immediately", s.startVideosPaused) { e.set(K.startVideosPaused, it) },
+        PrefItem.Toggle("Open videos fullscreen", "Opening a video enters fullscreen (Flow)", "Videos open in the player sheet", s.openVideosFullscreen) { e.set(K.openVideosFullscreen, it) },
+        PrefItem.Toggle("Pause when muted", "Playback pauses at zero volume (Flow)", "Muted playback continues", s.pauseWhenMuted) { e.set(K.pauseWhenMuted, it) },
+        PrefItem.Choice("Preferred audio language", listOf("Original", "English", "Spanish", "German", "French", "Portuguese", "Russian", "Japanese", "Korean", "Hindi"), listOf("", "en", "es", "de", "fr", "pt", "ru", "ja", "ko", "hi").indexOf(s.preferredAudioLanguage).coerceAtLeast(0), description = "Preferred dubbed audio track (Flow). Empty = original.") { e.set(K.preferredAudioLanguage, listOf("", "en", "es", "de", "fr", "pt", "ru", "ja", "ko", "hi")[it]) },
+        PrefItem.Toggle("Limit frame rate to 30", "60fps tracks are not offered (Flow)", "All frame rates offered", s.limitFrameRate30) { e.set(K.limitFrameRate30, it) },
+        PrefItem.Choice("Resume rewind", listOf("Off", "5 seconds", "10 seconds", "30 seconds"), listOf(0, 5, 10, 30).indexOf(s.resumeRewindSec).coerceAtLeast(0), description = "Seconds rewound when resuming (Flow).") { e.set(K.resumeRewindSec, listOf(0, 5, 10, 30)[it]) },
+        PrefItem.Choice("Resume rewind after pause", listOf("Any pause", "30 seconds", "2 minutes", "10 minutes"), listOf(0, 30, 120, 600).indexOf(s.resumeRewindMinPauseSec).coerceAtLeast(0), description = "Minimum pause before a resume rewinds (Flow).") { e.set(K.resumeRewindMinPauseSec, listOf(0, 30, 120, 600)[it]) },
+        PrefItem.Toggle("Queue autoplay", "Queues and playlists advance automatically (Flow)", "Queues stop at each video's end", s.queueAutoplayEnabled) { e.set(K.queueAutoplayEnabled, it) },
+        PrefItem.Choice("Autoplay countdown", listOf("Default (5s)", "3 seconds", "10 seconds", "15 seconds"), listOf(0, 3, 10, 15).indexOf(s.autoplayCountdownSec).coerceAtLeast(0), description = "Wait before Up next autoplays (Flow).") { e.set(K.autoplayCountdownSec, listOf(0, 3, 10, 15)[it]) },
+        PrefItem.Toggle("Speed slider", "Continuous speed slider in the player menu (Flow)", "Preset chips only", s.speedSliderEnabled) { e.set(K.speedSliderEnabled, it) },
+        PrefItem.Toggle("Custom speed presets", "Use your own speed chips (Flow)", "Built-in speed chips", s.customSpeedsEnabled) { e.set(K.customSpeedsEnabled, it) },
+        PrefItem.Input("Custom speeds", s.customSpeedPresets, s.customSpeedPresets.ifBlank { "e.g. 0.75,1.25,1.75" }, "0.75,1.25,1.75", enabled = s.customSpeedsEnabled) { e.set(K.customSpeedPresets, it) },
+        PrefItem.Toggle("Lower quality when player is small", "Caps quality in the mini player (Flow)", "Full quality everywhere", s.lowerQualityWhenSmall) { e.set(K.lowerQualityWhenSmall, it) },
         PrefItem.Group(e.context.getString(R.string.settings_group_background_pip)),
         PrefItem.Toggle("Background play", "Keeps playing with the screen off or in other apps", "Pauses when you leave the app", s.backgroundPlay) { e.set(K.backgroundPlay, it) },
         PrefItem.Toggle("Picture-in-picture", "Leaving the app during playback opens a small window", "Leaving the app doesn't open a window", s.autoPip) { e.set(K.autoPip, it) },
@@ -401,6 +434,7 @@ private fun captionItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listO
     PrefItem.Choice("Preferred language", LANGUAGES.map { if (it.first.isEmpty()) "Same as the app" else it.second }, idx(LANGUAGES, s.captionLanguage), description = "Used when captions turn on automatically. Auto-generated captions are used if no others exist.") { e.set(K.captionLanguage, LANGUAGES[it].first) },
     floatChoice("Caption size", CAPTION_SIZES, s.captionScale, { if (it == 1f) "100% (default)" else "${(it * 100).toInt()}%" }) { e.set(K.captionScale, it) },
     PrefItem.Toggle("Caption background", "Captions sit on a dark box", "Captions have an outline and no box", s.captionBackground) { e.set(K.captionBackground, it) },
+    PrefItem.Toggle("Bold captions", "Caption text is bold (Flow)", "Caption text is regular weight", s.captionBold) { e.set(K.captionBold, it) },
     PrefItem.Choice("Caption timing", listOf("250 ms early", "100 ms early", "On time", "100 ms late", "250 ms late"), listOf(-250, -100, 0, 100, 250).indexOf(s.captionDelayMs).coerceAtLeast(2), description = "Shift captions earlier or later when they drift from the speech (Flow's subtitle timing).") { e.set(K.captionDelayMs, listOf(-250, -100, 0, 100, 250)[it]) },
     PrefItem.Custom("Preview", "") { CaptionPreview(s) },
 )
@@ -424,6 +458,7 @@ private fun shortsItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listOf
     PrefItem.Toggle("Open Shorts in the regular player", "Shorts open like normal videos, with the seek bar and settings", "Shorts open in the vertical Shorts player", s.shortsInRegularPlayer) { e.set(K.shortsInRegularPlayer, it) },
     PrefItem.Toggle("Dislikes on Shorts", "Return YouTube Dislike counts show on Shorts", "Shorts show no dislike count", s.rydShorts, enabled = s.rydEnabled) { e.set(K.rydShorts, it) },
     PrefItem.Toggle("Hide Shorts", "Shorts are hidden from feeds and search", "Shorts are shown", s.hideShorts) { e.set(K.hideShorts, it) },
+    PrefItem.Toggle("Hide watched Shorts", "Watched Shorts leave the Shorts feed (Flow)", "Watched Shorts still show", s.hideWatchedShorts) { e.set(K.hideWatchedShorts, it) },
 )
 
 private fun sponsorBlockItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
@@ -450,6 +485,8 @@ private fun sponsorBlockItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
     items += listOf(
         PrefItem.Group(e.context.getString(R.string.settings_group_behavior)),
         PrefItem.Toggle("Show skip notifications", "A message with Undo appears after a skip", "Segments are skipped silently", s.sbShowToast, enabled = s.sbEnabled) { e.set(K.sbShowToast, it) },
+        PrefItem.Toggle("Start SponsorBlock off", "Segments do nothing until enabled for the video (Flow)", "SponsorBlock starts on", s.sbStartOff, enabled = s.sbEnabled) { e.set(K.sbStartOff, it) },
+        PrefItem.Toggle("Allow segment submits", "The player menu can submit a segment at the playhead (Flow)", "No submit action", s.sbSubmitEnabled, enabled = s.sbEnabled) { e.set(K.sbSubmitEnabled, it) },
         PrefItem.Choice("Minimum segment duration", mins.map { if (it == 0f) "No minimum" else "${it.toInt()} seconds" }, mins.indexOf(s.sbMinDuration).coerceAtLeast(0), description = "Shorter segments are ignored.", enabled = s.sbEnabled) { e.set(K.sbMinDuration, mins[it]) },
         PrefItem.Group(e.context.getString(R.string.settings_group_contributions)),
         PrefItem.Custom("Your SponsorBlock stats", "stats time saved") { SponsorBlockStats(s, e) },
@@ -480,6 +517,8 @@ private fun rydItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listOf(
 
 private fun deArrowItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listOf(
     PrefItem.Toggle("DeArrow titles", "Clickbait titles are replaced with community ones", "Original video titles", s.daTitles) { e.set(K.daTitles, it) },
+    PrefItem.Toggle("DeArrow badge", "Replaced thumbnails get a badge (Flow)", "No badge", s.dearrowBadgeEnabled, enabled = s.daThumbnails) { e.set(K.dearrowBadgeEnabled, it) },
+    PrefItem.Toggle("Random frame fallback", "Picks a random frame when no community thumbnail exists (Flow)", "Uses the default thumbnail", s.dearrowRandomFrame, enabled = s.daThumbnails) { e.set(K.dearrowRandomFrame, it) },
     PrefItem.Toggle("DeArrow thumbnails", "Thumbnails are replaced with a frame from the video", "Original thumbnails", s.daThumbnails) { e.set(K.daThumbnails, it) },
     PrefItem.Group(e.context.getString(R.string.settings_group_servers)),
     PrefItem.Input("API server", s.daServer, s.daServer, "https://sponsor.ajay.app") { e.set(K.daServer, it.ifBlank { AppSettings().daServer }.trimEnd('/')) },
@@ -494,6 +533,12 @@ private fun downloadItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = list
         "Save to Downloads folder", "Files go to Download/LiteTube, visible to other apps", "Files stay private to LiteTube",
         s.dlPublicFolder, enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
     ) { e.set(K.dlPublicFolder, it) },
+    PrefItem.Toggle("Download subtitle file", "Saves a caption file with each download (Flow)", "No subtitle file", s.downloadSubtitleFile) { e.set(K.downloadSubtitleFile, it) },
+    PrefItem.Toggle("Ask about subtitles each time", "The download dialog asks about subtitles (Flow)", "Uses the setting above silently", s.downloadAskEveryTime) { e.set(K.downloadAskEveryTime, it) },
+    PrefItem.Choice("Download connections", listOf("Default (8)", "1", "4", "8", "16"), listOf(0, 1, 4, 8, 16).indexOf(s.downloadThreads).coerceAtLeast(0), description = "Parallel range connections per download (Flow).") { e.set(K.downloadThreads, listOf(0, 1, 4, 8, 16)[it]) },
+    PrefItem.Choice("Simultaneous downloads", listOf("Default (3)", "1", "2", "3", "5"), listOf(0, 1, 2, 3, 5).indexOf(s.concurrentDownloads).coerceAtLeast(0), description = "Downloads running at once (Flow).") { e.set(K.concurrentDownloads, listOf(0, 1, 2, 3, 5)[it]) },
+    PrefItem.Toggle("Confirm before deleting", "Asks before deleting a download (Flow)", "Deletes immediately", s.downloadsConfirmDelete) { e.set(K.downloadsConfirmDelete, it) },
+    PrefItem.Toggle("Download opened videos", "Opening a video queues its download (Flow)", "Downloads only on request", s.autoDownloadOpenedVideos) { e.set(K.autoDownloadOpenedVideos, it) },
     PrefItem.Action("Open downloads", null, Icons.AutoMirrored.Outlined.ArrowForward) { e.actions.openDownloads() },
 )
 
@@ -546,6 +591,7 @@ private fun aboutItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listOf(
     PrefItem.Group(e.context.getString(R.string.settings_group_updates)),
     PrefItem.Custom("App updates", "check update") { UpdateStatusRow(e) },
     PrefItem.Toggle("Check for updates at startup", "Prompts when a new Android APK is released", "Check manually from About", s.checkUpdates) { e.set(K.checkUpdates, it) },
+    PrefItem.Toggle("Update page on launch", "Opens the update dialog at startup when available (Flow)", "Only a banner prompts", s.updatePageOnLaunch) { e.set(K.updatePageOnLaunch, it) },
     PrefItem.Toggle("Delete APK after installation", "Removes downloaded update APKs to save storage space", "Downloaded APKs are kept", s.deleteApkAfterInstall) { e.set(K.deleteApkAfterInstall, it) },
     PrefItem.Group(e.context.getString(R.string.settings_group_built_with)),
     PrefItem.Action("NewPipe Extractor", "Reads YouTube without the official API (GPLv3)") { e.actions.openUrl("https://github.com/TeamNewPipe/NewPipeExtractor") },

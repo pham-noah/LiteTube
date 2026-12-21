@@ -80,7 +80,7 @@ class WatchViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             c.player.state.map { d -> d.details?.takeIf { it.isLive }?.let { it.id to it.channelUrl } }.distinctUntilChanged().collect { live ->
                 _liveChat.value?.stop()
-                _liveChat.value = live?.takeIf { !c.settings.current.hideComments }?.let { (id, url) ->
+                _liveChat.value = live?.takeIf { !c.settings.current.hideComments && c.settings.current.liveChatEnabled }?.let { (id, url) ->
                     LiveChatController(viewModelScope, c, id, url).also { it.start() }
                 }
             }

@@ -237,6 +237,9 @@ fn import_json_value(v: &Value, rep: &mut ImportReport) -> Result<()> {
         for h in v["history"].as_array().into_iter().flatten() {
             if let Ok(vi) = serde_json::from_value::<VideoItem>(h["video"].clone()) {
                 store::history_add(&vi);
+                // Flow's `count_imported_as_watched`: this is a backup, so the
+                // progress it carries always counts as history; the flag only
+                // gates Takeout-style entries below (no progress of their own).
                 store::history_progress(&vi.id, h["progress"].as_f64().unwrap_or(0.0), h["duration"].as_f64().unwrap_or(0.0));
                 rep.history += 1;
             }
@@ -297,6 +300,15 @@ fn import_json_value(v: &Value, rep: &mut ImportReport) -> Result<()> {
                 ..Default::default()
             };
             store::history_add(&vi);
+            // Flow's `count_imported_as_watched`: a Takeout entry has no progress
+            // of its own, so only mark it watched when the user opts in.
+            if crate::store::settings_snapshot().count_imported_as_watched {
+                if let Some(d) = vi.duration_secs {
+                    if d > 0 {
+                        store::history_progress(&vi.id, d as f64, d as f64);
+                    }
+                }
+            }
             rep.history += 1;
         }
         // single FreeTube playlist export array

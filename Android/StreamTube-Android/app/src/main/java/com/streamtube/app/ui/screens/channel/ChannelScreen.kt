@@ -122,8 +122,8 @@ class ChannelViewModel(private val c: AppContainer, private val url: String) : V
     val subscribed = c.library.isSubscribed(url).stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val blocked = c.library.blocked.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val progress = c.library.progress.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-    val filter = combine(c.settings.settings, c.library.history) { s, history ->
-        ContentFilter(s, emptySet(), history.map { it.videoId }.toSet())
+    val filter = combine(c.settings.settings, c.library.history, c.library.progress) { s, history, prog ->
+        ContentFilter(s, emptySet(), history.map { it.videoId }.toSet(), prog)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val pagers = HashMap<String, Pager<ContentItem>>()
     private val _home = MutableStateFlow(HomeState())
@@ -248,7 +248,7 @@ fun ChannelScreen(url: String, name: String?) {
             d == null -> Column { ChannelHeaderSkeleton(); repeat(3) { VideoCardSkeleton() } }
             else -> BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(connection).clip(RoundedCornerShape(0.dp))) {
                 val tabs = remember(d) { listOf(ChannelTab("Home", null)) + d.tabs.filter { it.name != "Home" } + ChannelTab("About", null) }
-                val pagerState = rememberPagerState { tabs.size }
+                val pagerState = rememberPagerState(initialPage = if (com.streamtube.app.ui.LocalSettings.current.channelOpensOnVideos) tabs.indexOfFirst { it.name == "Videos" }.coerceAtLeast(0) else 0) { tabs.size }
                 val scope = rememberCoroutineScope()
                 val full = maxHeight
                 val density = LocalDensity.current

@@ -36,7 +36,7 @@ pub struct Job {
 #[derive(Default)]
 pub struct Downloads {
     pub jobs: Arc<Mutex<Vec<Job>>>,
-    next: u64,
+    next: AtomicU64,
     ticking: bool,
 }
 
@@ -107,11 +107,140 @@ pub fn start_many(videos: Vec<VideoItem>, cx: &mut App) {
     }
 }
 
+impl Downloads {
+    fn queue_job(&self, video: VideoItem, format: String) -> Job {
+        let mut d = self.jobs.lock();
+        let job = Job {
+            id: self.next.fetch_add(1, Ordering::SeqCst),
+            video,
+            format,
+            status: JobStatus::Queued,
+            progress: 0.0,
+            detail: String::new(),
+            cancel: Arc::new(AtomicBool::new(false)),
+        };
+        d.push(job.clone());
+        job
+    }
+}
+
 pub fn start(video: VideoItem, format: Option<String>, cx: &mut App) {
     start_with_track(video, format, None, cx);
 }
 
+/// Queues a download from a background thread (feed auto-download).
+pub fn start_thread(video: VideoItem, format: Option<String>, cx: &mut App) {
+    let s = store::settings_snapshot();
+    if !s.download_dir_chosen {
+        return;
+    }
+    let fmt = format.unwrap_or_else(|| s.download_format.clone());
+    let transcript = TRANSCRIPTS.iter().any(|(f, _)| *f == fmt);
+    if !transcript && fmt != "audio" && fmt != "single" && streams::ytdlp_path().is_none() {
+        return;
+    }
+    if !transcript && fmt != "audio" && fmt != "single" && streams::ytdlp_path().is_some() && ffmpeg_path().is_none() {
+        return;
+    }
+    if video_state(&video.id, cx) == Some(true) {
+        return;
+    }
+    let already = {
+        let d = cx.default_global::<Downloads>();
+        d.jobs.lock().iter().any(|j| j.video.id == video.id && matches!(j.status, JobStatus::Queued | JobStatus::Running))
+    };
+    if already {
+        return;
+    }
+    let d = cx.default_global::<Downloads>();
+    let job = d.queue_job(video.clone(), fmt);
+    let jobs = d.jobs.clone();
+    let jid = job.id;
+    let cancel = job.cancel.clone();
+    let jobs2 = jobs.clone();
+    std::thread::spawn(move || {
+        let update = |f: &dyn Fn(&mut Job)| {
+            if let Some(j) = jobs2.lock().iter_mut().find(|j| j.id == jid) {
+                f(j);
+            }
+        };
+        let limit = {
+            let n = store::settings_snapshot().concurrent_downloads;
+            if n == 0 { 3 } else { n.max(1) as usize }
+        };
+        loop {
+            if cancel.load(Ordering::SeqCst) {
+                update(&|j| j.status = JobStatus::Cancelled);
+                return;
+            }
+            let running = jobs2.lock().iter().filter(|j| j.status == JobStatus::Running).count();
+            if running < limit {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
+        update(&|j| j.status = JobStatus::Running);
+        let res = run_job(&job, None, &cancel, &|p, detail| {
+            update(&|j| {
+                j.progress = p;
+                j.detail = detail.to_string();
+            })
+        })
+        .map(|path| resolve_output(&path, &job.video.id).unwrap_or(path));
+        match res {
+            Ok(path) => {
+                let p = path.clone();
+                update(&move |j| j.status = JobStatus::Done(p.clone()));
+            }
+            Err(e) => {
+                let m = e.to_string();
+                update(&move |j| j.status = JobStatus::Failed(m.clone()));
+            }
+        }
+    });
+}
+
 pub(crate) fn start_with_track(video: VideoItem, format: Option<String>, track: Option<CaptionTrack>, cx: &mut App) {
+    // Flow's `download_ask_every_time`: ask whether to save the subtitle
+    // file before every download (transcript formats pick their own track).
+    let settings_now = store::settings_snapshot();
+    let is_transcript_fmt = format.as_deref().is_some_and(|f| TRANSCRIPTS.iter().any(|(t, _)| *t == f));
+    if settings_now.download_ask_every_time && track.is_none() && !is_transcript_fmt {
+        let want_subs = format.as_deref() != Some("audio");
+        if want_subs {
+            crate::ui::toast_with_actions(
+                cx,
+                translate("Save a subtitle file with this download?"),
+                vec![
+                    (
+                        translate("Save subtitles").into(),
+                        Arc::new({
+                            let (video, format) = (video.clone(), format.clone());
+                            move |_, cx: &mut App| {
+                                store::update_settings(|s| s.download_subtitle_file = true);
+                                start_inner(video.clone(), format.clone(), None, cx);
+                            }
+                        }),
+                    ),
+                    (
+                        translate("Video only").into(),
+                        Arc::new({
+                            let (video, format) = (video.clone(), format.clone());
+                            move |_, cx: &mut App| {
+                                store::update_settings(|s| s.download_subtitle_file = false);
+                                start_inner(video.clone(), format.clone(), None, cx);
+                            }
+                        }),
+                    ),
+                ],
+            );
+            return;
+        }
+    }
+    start_inner(video, format, track, cx);
+}
+
+fn start_inner(video: VideoItem, format: Option<String>, track: Option<CaptionTrack>, cx: &mut App) {
     // First download: ask where to save (once), like a browser does.
     if !store::settings_snapshot().download_dir_chosen {
         let rx = cx.prompt_for_paths(PathPromptOptions {
@@ -186,9 +315,8 @@ pub(crate) fn start_with_track(video: VideoItem, format: Option<String>, track: 
         return;
     }
     let d = cx.default_global::<Downloads>();
-    d.next += 1;
     let job = Job {
-        id: d.next,
+        id: d.next.fetch_add(1, Ordering::SeqCst) + 1,
         video: video.clone(),
         format: fmt,
         status: JobStatus::Queued,
@@ -218,14 +346,19 @@ pub(crate) fn start_with_track(video: VideoItem, format: Option<String>, track: 
                 f(j);
             }
         };
-        // at most 3 downloads at a time; the rest wait their turn
+        // Flow's `concurrent_downloads`: how many at once (0 = 3, the old
+        // limit); the rest wait their turn.
+        let limit = {
+            let n = store::settings_snapshot().concurrent_downloads;
+            if n == 0 { 3 } else { n.max(1) as usize }
+        };
         loop {
             if cancel.load(Ordering::SeqCst) {
                 update(&|j| j.status = JobStatus::Cancelled);
                 return;
             }
             let running = jobs2.lock().iter().filter(|j| j.status == JobStatus::Running).count();
-            if running < 3 {
+            if running < limit {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(400));
@@ -443,9 +576,11 @@ fn ytdlp_run(bin: &str, dir: &std::path::Path, url: &str, fmt: &str, s: &store::
         }
         // --print makes yt-dlp quiet, so progress is asked for explicitly in a fixed format.
         // Fragments and chunks download in parallel, which is much faster than one stream.
+        // Flow's `download_threads`: fragment connections per file (0 = 8).
+        let threads = if s.download_threads == 0 { 8 } else { s.download_threads.clamp(1, 16) };
         cmd.args(["--newline", "--no-warnings", "--no-playlist", "--progress", "--progress-delta", "0.4"])
             .args(["--progress-template", "download:[dl] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s"])
-            .args(["-N", "8", "--http-chunk-size", "10M", "-f", fmt, "-o"])
+            .args(["-N", &threads.to_string(), "--http-chunk-size", "10M", "-f", fmt, "-o"])
             .arg(match name {
                 Some(n) => dir.join(format!("{n}.%(ext)s")),
                 None => dir.join("%(title).150B [%(id)s].%(ext)s"),
@@ -456,6 +591,14 @@ fn ytdlp_run(bin: &str, dir: &std::path::Path, url: &str, fmt: &str, s: &store::
             .stderr(Stdio::piped());
         if s.sponsorblock && ffmpeg_path().is_some() {
             cmd.args(["--sponsorblock-mark", "all"]);
+        }
+        // Flow's `download_subtitle_file`: save the caption file beside the
+        // video (in the caption language), and Flow's `download_ask_every_time`
+        // chooses it per download — that prompt lives in `start_with_track`;
+        // here we only honour "always".
+        if s.download_subtitle_file && fmt != "bestaudio[ext=m4a]/bestaudio" {
+            let lang = if s.captions_lang.trim().is_empty() { "en" } else { s.captions_lang.trim() };
+            cmd.args(["--write-subs", "--write-auto-subs", "--sub-langs", lang, "--sub-format", "vtt/srt/best"]);
         }
         hide_window(&mut cmd);
         let mut child = cmd.spawn()?;
@@ -690,6 +833,32 @@ pub fn clear_history(cx: &mut App) {
 }
 
 /// Deletes the downloaded file and removes the entry.
+/// Flow's `downloads_confirm_delete`: ask first when turned on. The confirm
+/// is raised from the Downloads page, which owns a window; `delete_file`
+/// itself stays the unconditional deleter, and `request_delete` routes.
+pub fn request_delete(id: u64, window: &mut Window, cx: &mut App) {
+    if store::settings_snapshot().download_confirm_delete {
+        let title = cx
+            .default_global::<Downloads>()
+            .jobs
+            .lock()
+            .iter()
+            .find(|j| j.id == id)
+            .map(|j| j.video.title.clone())
+            .unwrap_or_default();
+        crate::ui::app::confirm(
+            &translate("Delete this download?"),
+            &tf!("“{0}” and its file on disk will be deleted.", title),
+            &translate("Delete"),
+            window,
+            cx,
+            move |_, cx| delete_file(id, cx),
+        );
+    } else {
+        delete_file(id, cx);
+    }
+}
+
 pub fn delete_file(id: u64, cx: &mut App) {
     let path = cx.default_global::<Downloads>().jobs.lock().iter().find(|j| j.id == id).and_then(|j| match &j.status {
         JobStatus::Done(p) => Some(p.clone()),
@@ -805,9 +974,8 @@ pub fn load_history(cx: &mut App) {
     let d = cx.default_global::<Downloads>();
     let mut jobs = d.jobs.lock();
     for s in saved {
-        d.next += 1;
         jobs.push(Job {
-            id: d.next,
+            id: d.next.fetch_add(1, Ordering::SeqCst) + 1,
             video: s.video,
             format: s.format,
             status: match (s.path, s.error) {

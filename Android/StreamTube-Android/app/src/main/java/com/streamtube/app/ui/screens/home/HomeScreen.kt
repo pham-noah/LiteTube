@@ -96,8 +96,8 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     /** Kept here so each chip keeps its scroll position while other tabs are open. */
     val gridStates = HashMap<HomeTab, androidx.compose.foundation.lazy.grid.LazyGridState>()
 
-    val filter = combine(c.settings.settings, c.library.blocked, c.library.history) { s, blocked, history ->
-        ContentFilter(s, blocked.map { it.url }.toSet(), history.map { it.videoId }.toSet())
+    val filter = combine(c.settings.settings, c.library.blocked, c.library.history, c.library.progress) { s, blocked, history, prog ->
+        ContentFilter(s, blocked.map { it.url }.toSet(), history.map { it.videoId }.toSet(), prog)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val progress = c.library.progress.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())

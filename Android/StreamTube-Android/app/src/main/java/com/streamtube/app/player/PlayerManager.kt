@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.streamtube.app.data.LibraryRepository
+import com.streamtube.app.data.db.AppDatabase
 import com.streamtube.app.data.YouTubeRepository
 import com.streamtube.app.data.account.WatchReporter
 import com.streamtube.app.data.model.VideoDetails
@@ -112,9 +113,19 @@ data class Progress(val positionMs: Long = 0, val durationMs: Long = 0, val buff
 
 internal inline fun VideoItem.playbackStartMs(startMs: Long?, resumePlayback: Boolean, localPositionMs: () -> Long): Long {
     if (startMs != null && startMs > 0) return startMs
+    return playbackStartMsResumed(resumePlayback, localPositionMs)
+}
+
+/**
+ * Flow's resume rewind: [rewindMs] seconds are subtracted from the resume
+ * point (0 = off) when [resumePlayback] is on; the minimum-pause gate lives
+ * in the player (it owns the pause clock), not here.
+ */
+internal inline fun VideoItem.playbackStartMsResumed(resumePlayback: Boolean, localPositionMs: () -> Long, rewindMs: Long = 0): Long {
     if (!resumePlayback || isLive) return 0
     val position = localPositionMs().takeIf { it > 0 } ?: accountPositionMs.takeIf { durationSec > 0 } ?: return 0
-    return if (position > 5_000 && (durationSec == 0L || position < durationSec * 1000 - 15_000)) position else 0
+    val base = if (position > 5_000 && (durationSec == 0L || position < durationSec * 1000 - 15_000)) position else 0
+    return if (base > 0 && rewindMs > 0) (base - rewindMs).coerceAtLeast(0) else base
 }
 
 sealed interface PlayerEvent {
@@ -175,6 +186,8 @@ class PlayerManager(
     private var retriedAfterError = false
     private var pendingQualityApply = false
     private var lastSavedAt = 0L
+    /** Wall-clock when playback last paused (Flow's resume_rewind_min_pause gate). */
+    private var pausedAtMs = 0L
     private var voiceOverJob: Job? = null
     private var voiceOverStartJob: Job? = null
     private var voiceOverTts: VoiceOverTts? = null
@@ -183,7 +196,17 @@ class PlayerManager(
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
-                if (isPlaying) startTicker() else savePosition()
+                if (isPlaying) {
+                    // Flow's resume_rewind: rewind only after a pause at least
+                    // resume_rewind_min_pause_seconds long.
+                    val s0 = settings.current
+                    val pausedFor = if (pausedAtMs > 0) System.currentTimeMillis() - pausedAtMs else 0L
+                    if (s0.resumeRewindSec > 0 && pausedAtMs > 0 && pausedFor >= s0.resumeRewindMinPauseSec * 1000L) {
+                        player.seekTo((player.currentPosition - s0.resumeRewindSec * 1000L).coerceAtLeast(0))
+                    }
+                    pausedAtMs = 0L
+                    startTicker()
+                } else { pausedAtMs = System.currentTimeMillis(); savePosition() }
                 // A pause by the user (not buffering or the end) goes to the account's history at once.
                 if (!isPlaying && player.playbackState == Player.STATE_READY && !player.playWhenReady) {
                     reporter?.progress(seconds(player.currentPosition), playing = false)
@@ -378,12 +401,25 @@ class PlayerManager(
         loadJob = scope.launch {
             try {
                 val details = yt.video(video.id)
-                val sbJob = if (s.sbEnabled && !details.isLive) scope.launch { loadSegments(details.id) } else null
+                // Flow's `sb_start_off`: start with SponsorBlock off for this video.
+                val sbJob = if (s.sbEnabled && !s.sbStartOff && !details.isLive) scope.launch { loadSegments(details.id) } else null
                 val current = mergeItem(video, details)
                 _state.update { it.copy(details = details, current = current) }
-                val start = current.playbackStartMs(startMs, s.resumePlayback) { library.resumePosition(details.id) }
+                val start = if (startMs != null && startMs > 0) startMs else {
+                    // Flow's `resume_rewind_seconds` (pause-length gate applied on
+                    // in-session resume in `setPaused` below is not wired here;
+                    // a fresh open has no pause to measure, so it always rewinds).
+                    val rewindMs = s.resumeRewindSec * 1000L
+                    current.playbackStartMsResumed(s.resumePlayback, { library.resumePosition(details.id) }, rewindMs)
+                }
                 prepare(details, start)
                 applySpeed(details.channelUrl)
+                // Flow's auto_download_opened_videos: queue a download when a video is opened.
+                if (s.autoDownloadOpenedVideos && !details.isLive) {
+                    runCatching { (context.applicationContext as com.streamtube.app.StreamTubeApp).container.downloads.enqueue(current, false, s.dlQuality) }
+                }
+                // Flow's `start_videos_paused`: the setting wins over the default.
+                if (s.startVideosPaused) player.playWhenReady = false
                 sbJob?.join()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -584,12 +620,23 @@ class PlayerManager(
         val s = _state.value
         if (s.sleepAtEnd) { _state.update { it.copy(sleepAtEnd = false) }; return }
         if (s.loop) return
+        // Flow's `remove_watched_from_watch_later`: a finished video leaves the
+        // local Watch later list (queue playback counts as finished too).
+        val finishedId = s.current?.id
+        if (settings.current.removeWatchedFromWatchLater && finishedId != null) {
+            scope.launch { runCatching { library.removeFromPlaylist(AppDatabase.WATCH_LATER, finishedId) } }
+        }
+        // Flow's `queue_autoplay_enabled`: with it off, a queue stops at the
+        // end of each video instead of advancing (Up next still applies).
+        if (!settings.current.queueAutoplayEnabled) return
         // A queue or playlist goes straight on; Up next counts down first, like YouTube, and can be cancelled.
         if (s.queueIndex < s.queue.lastIndex) { next(); return }
         if (!settings.current.autoplayNext || s.upNext == null) return
         autoplayJob?.cancel()
+        // Flow's `autoplay_countdown_seconds`: how long to wait (0 = the 5s default).
+        val countdown = settings.current.autoplayCountdownSec.takeIf { it > 0 } ?: AUTOPLAY_SECONDS
         autoplayJob = scope.launch {
-            for (left in AUTOPLAY_SECONDS downTo 1) {
+            for (left in countdown downTo 1) {
                 _state.update { it.copy(autoplayIn = left) }
                 kotlinx.coroutines.delay(1000)
             }
@@ -790,6 +837,7 @@ class PlayerManager(
             trackSelector.buildUponParameters()
                 .setPreferredVideoMimeTypes(*mimes)
                 .setPreferredAudioRoleFlags(if (s.forceOriginalAudio) C.ROLE_FLAG_MAIN else 0)
+                .apply { if (s.preferredAudioLanguage.isNotBlank()) setPreferredAudioLanguage(s.preferredAudioLanguage) }
                 .setPreferredTextLanguage(captionLang)
                 .setPreferredTextRoleFlags(C.ROLE_FLAG_SUBTITLE)
                 .setSelectUndeterminedTextLanguage(false)
@@ -815,7 +863,8 @@ class PlayerManager(
                         if (q > 0) {
                             val fps = f.frameRate.takeIf { it > 0 }?.toInt() ?: 30
                             val prev = qualities[q]
-                            if (prev == null || prev.fps < fps) qualities[q] = QualityOption(q, fps, DashManifest.qualityLabel(q, fps))
+                            if (settings.current.limitFrameRate30 && fps > 30) { /* Flow's limit_frame_rate_30: >30fps tracks not offered */ }
+                            else if (prev == null || prev.fps < fps) qualities[q] = QualityOption(q, fps, DashManifest.qualityLabel(q, fps))
                         }
                     }
                     C.TRACK_TYPE_AUDIO -> if (i == 0) {
@@ -918,6 +967,18 @@ class PlayerManager(
         player.seekTo(event.fromMs)
     }
 
+    /** Flow's sb_submit_enabled: submit a 30s sponsor segment starting at the playhead. */
+    fun submitSegmentAtPlayhead() {
+        val s = settings.current
+        if (!s.sbSubmitEnabled || !s.sbEnabled) return
+        val id = _state.value.details?.id ?: return
+        val startSec = player.currentPosition.coerceAtLeast(0) / 1000.0
+        scope.launch {
+            val ok = sponsorBlock.submitSegment(s.sbServer, s.sbUserId, id, com.streamtube.app.data.prefs.SbCategory.Sponsor, startSec, startSec + 30.0)
+            _events.tryEmit(PlayerEvent.Message(if (ok) "Segment submitted" else "Segment submit failed"))
+        }
+    }
+
     private fun checkSegments(pos: Long) {
         val s = settings.current
         if (!s.sbEnabled) return
@@ -957,6 +1018,8 @@ class PlayerManager(
                 updateProgress()
                 val st = _state.value
                 if (player.isPlaying) {
+                    // Flow's pause_video_when_muted: system/player volume at 0 pauses (voice-over ducking excluded).
+                    if (settings.current.pauseWhenMuted && player.volume == 0f && !_state.value.voiceOverOn) player.pause()
                     checkSegments(player.currentPosition)
                     reporter?.progress(seconds(player.currentPosition), playing = true)
                     if (System.currentTimeMillis() - lastSavedAt > 5_000) savePosition()

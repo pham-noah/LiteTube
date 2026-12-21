@@ -59,11 +59,18 @@ class LibraryRepository(private val db: AppDatabase, private val settings: Setti
             val old = db.history().get(v.id)
             if (old != null) { anchor = minOf(anchor, old.watchedAt); continue }
             anchor -= 1000
+            // Flow's `count_imported_as_watched`: imported entries start at 0
+            // progress unless the user counts them as watched (then full).
+            val positionMs = if (settings.current.countImportedAsWatched && v.durationSec > 0) {
+                v.durationSec * 1000L
+            } else {
+                0L
+            }
             db.history().upsert(
                 HistoryEntry(
                     videoId = v.id, title = v.title, channelName = v.channelName, channelUrl = v.channelUrl,
                     thumbnail = v.thumbnail, durationSec = v.durationSec, watchedAt = anchor,
-                    positionMs = 0, watchCount = 1, isShort = v.isShort,
+                    positionMs = positionMs, watchCount = 1, isShort = v.isShort,
                 )
             )
             added++

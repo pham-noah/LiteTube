@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
@@ -19,6 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class FeedRepository(
     private val db: AppDatabase,
     private val yt: YouTubeRepository,
+    private val settings: com.streamtube.app.data.prefs.SettingsRepository? = null,
+    /** Called with newly-seen uploads when channel auto-download is on (Flow). */
+    var onNewUploads: ((List<VideoItem>) -> Unit)? = null,
 ) {
     val feed: Flow<List<VideoItem>> = combine(db.feed().feed(), db.subscriptions().all()) { feed, subs ->
         val avatars = subs.associate { it.channelUrl to it.avatar }
@@ -40,12 +44,27 @@ class FeedRepository(
                 gate.withPermit {
                     runCatching { yt.channelFeed(sub.channelUrl) }
                         .onSuccess { items ->
+                            // Flow's channel_auto_download_enabled: collect uploads not already in the feed cache.
+                            val cb = onNewUploads
+                            if (cb != null && !items.isEmpty()) {
+                                val known = db.feed().idsForChannel(sub.channelUrl).toSet()
+                                val fresh = items.filter { it.id !in known && !it.isShort && !it.isLive && !it.isUpcoming }
+                                if (fresh.isNotEmpty()) cb(fresh)
+                            }
                             db.feed().upsert(items.map {
                                 FeedVideo(it.id, sub.channelUrl, sub.name, it.title, it.thumbnail, it.durationSec,
                                     it.viewCount, it.uploadedAt ?: 0L, it.isShort)
                             })
                         }
-                        .onFailure { failed.incrementAndGet() }
+                        .onFailure {
+                            failed.incrementAndGet()
+                            // Flow's hide_unplayable_subscriptions: remember channels that never load.
+                            val st = settings
+                            if (st != null) {
+                                val cur = st.current.unplayableChannels
+                                if (sub.channelUrl !in cur) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { st.set(com.streamtube.app.data.prefs.K.unplayableChannels, cur + sub.channelUrl) }
+                            }
+                        }
                     onProgress(done.incrementAndGet(), subs.size)
                 }
             }

@@ -903,6 +903,8 @@ impl SettingsPage {
             .child(row("Up next thumbnail size", "", self.choice("up-next-thumbnail-size", store::UP_NEXT_THUMBNAIL_SIZES, s.up_next_thumbnail_width, |s, v| s.up_next_thumbnail_width = v, cx), cx))
             .child(row("Grid columns", "", self.choice("cols", &[(0u32, "Auto"), (3, "3"), (4, "4"), (5, "5"), (6, "6")], s.grid_columns, |s, v| s.grid_columns = v, cx), cx))
             .child(row("Play videos on hover", "Muted preview when the pointer rests on a thumbnail", switch("hovp", s.hover_preview, |s, v| s.hover_preview = v, cx), cx))
+            .child(row("Feed autoplay previews", "Flow's feed_autoplay; also needs Play videos on hover", switch("t1-feed-autoplay", s.feed_autoplay, |s, v| s.feed_autoplay = v, cx), cx))
+            .child(row("Keep search box focused", "Flow's search_auto_keyboard", switch("t1-search-auto-kb", s.search_auto_keyboard, |s, v| s.search_auto_keyboard = v, cx), cx))
             .child(row("Region", "Trending, Explore and search results", self.dropdown("dd-region", crate::locale::REGIONS, s.region.clone(), |s, v| s.region = v, cx), cx))
             .child(row("YouTube language", "Titles, dates and YouTube's text", self.dropdown("dd-lang", crate::locale::LANGUAGES, s.language.clone(), |s, v| s.language = v, cx), cx))
             .child(row(
@@ -954,10 +956,31 @@ impl SettingsPage {
             .child(row("Remember speed across videos", "", switch("rspeed", s.remember_speed, |s, v| s.remember_speed = v, cx), cx))
             .child(row("Remember speed per channel", "", switch("rsp", s.remember_speed_per_channel, |s, v| s.remember_speed_per_channel = v, cx), cx))
             .child(row("Autoplay next video", "", switch("autoplay", s.autoplay_next, |s, v| s.autoplay_next = v, cx), cx))
+            .child(row("Open videos fullscreen", "Flow's open_videos_fullscreen", switch("t1-open-fs", s.open_videos_fullscreen, |s, v| s.open_videos_fullscreen = v, cx), cx))
+            .child(row("Start videos paused", "Flow's start_videos_paused", switch("t1-start-paused", s.start_videos_paused, |s, v| s.start_videos_paused = v, cx), cx))
+            .child(row("Pause when muted", "Flow's pause_video_when_muted", switch("t1-pause-muted", s.pause_video_when_muted, |s, v| s.pause_video_when_muted = v, cx), cx))
+            .child(row("Limit frame rate to 30 fps", "Flow's limit_frame_rate_30", switch("t1-fps30", s.limit_frame_rate_30, |s, v| s.limit_frame_rate_30 = v, cx), cx))
+            .child(row("Lower quality when the player is small", "Flow's lower_quality_when_small; caps the window at 720p while the player is narrow", switch("t1-lower-small", s.lower_quality_when_small, |s, v| s.lower_quality_when_small = v, cx), cx))
             .child(row("Speed button on the player", "Shows the speed on the player bar; scroll over it to change, click for normal", switch("speed-btn", s.speed_button, |s, v| s.speed_button = v, cx), cx))
+            .child(row("Speed slider in the speed menu", "Flow's speed_slider_enabled; off leaves only the chips", switch("t1-speed-slider", s.speed_slider_enabled, |s, v| s.speed_slider_enabled = v, cx), cx))
+            .child(row("Use custom speed presets", "Flow's custom_speeds_enabled; chips show the presets below instead of the defaults", switch("t1-speed-custom", s.custom_speeds_enabled, |s, v| s.custom_speeds_enabled = v, cx), cx))
             .child(row("Picture button on the player", "Brightness, contrast, colour and sharpness, with preset effects", switch("picture-btn", s.picture_button, |s, v| s.picture_button = v, cx), cx))
             .child(row("Frame step buttons on the player", "Previous/next frame buttons (comma and period); Flow's setting", switch("frame-btn", s.frame_step_buttons, |s, v| s.frame_step_buttons = v, cx), cx))
             .child(row("Resume where you left off", "", switch("resume", s.resume_playback, |s, v| s.resume_playback = v, cx), cx))
+            .child(row("Remember picture brightness per video", "Flow's remember_brightness_enabled (stored with the video's picture settings)", switch("t1-remember-brightness", s.remember_brightness_enabled, |s, v| s.remember_brightness_enabled = v, cx), cx))
+            .child(row(
+                "Resume a little earlier",
+                "Flow's resume_rewind_seconds; start this many seconds before the saved spot",
+                self.choice("t1-resume-rewind", &[(0u32, "Off"), (5, "5 seconds"), (10, "10 seconds"), (30, "30 seconds")], s.resume_rewind_seconds, |s, v| s.resume_rewind_seconds = v, cx),
+                cx,
+            ))
+            .child(row(
+                "Autoplay wait",
+                "Flow's autoplay_countdown_seconds; seconds to wait before the next video (0 = 1.5 seconds)",
+                self.choice("t1-autoplay-wait", &[(0u32, "1.5 seconds"), (3, "3 seconds"), (5, "5 seconds"), (10, "10 seconds")], s.autoplay_countdown_seconds, |s, v| s.autoplay_countdown_seconds = v, cx),
+                cx,
+            ))
+            .child(row("Continue a queue automatically", "Flow's queue_autoplay_enabled; off stops a queue at the end of each video", switch("t1-queue-autoplay", s.queue_autoplay_enabled, |s, v| s.queue_autoplay_enabled = v, cx), cx))
             .child(row(
                 "Show “Continue watching”",
                 "A card at the top of Home and a button in the compact menu for the video you left part way",
@@ -1019,8 +1042,10 @@ impl SettingsPage {
                 cx,
             ))
             .child(row("Captions on by default", "", switch("cc", s.captions_enabled, |s, v| s.captions_enabled = v, cx), cx))
+            .child(row("Preferred audio language", "Flow's preferred_audio_language; empty uses the original track", self.dropdown("t1-audio-lang", crate::locale::CAPTION_LANGUAGES, if s.preferred_audio_language.is_empty() { crate::locale::ORIGINAL_CAPTION_LANG.to_string() } else { s.preferred_audio_language.clone() }, |s, v| s.preferred_audio_language = if v == crate::locale::ORIGINAL_CAPTION_LANG { String::new() } else { v }, cx), cx))
             .child(row("Caption language", "Preferred subtitle track", self.dropdown("dd-cap", crate::locale::CAPTION_LANGUAGES, s.captions_lang.clone(), |s, v| s.captions_lang = v, cx), cx))
             .child(row("Caption size", "", self.caption_size_slider(caption_size, cx), cx))
+            .child(row("Bold captions", "Flow's subtitle_bold; applies in the player and the caption overlay", switch("cap-bold", s.caption_bold, |s, v| s.caption_bold = v, cx), cx))
             .child(row(
                 "Caption timing",
                 "Shift captions earlier or later when they drift from the speech (Flow's subtitle timing)",
@@ -1087,6 +1112,7 @@ impl SettingsPage {
         let s = store::settings_snapshot();
         let mut c = card(cx)
             .child(row("Enable SponsorBlock", "", switch("sb", s.sponsorblock, |s, v| s.sponsorblock = v, cx), cx))
+            .child(row("Start videos with SponsorBlock off", "Flow's sb_start_off; turn it on per video from the player", switch("t1-sb-start-off", s.sb_start_off, |s, v| s.sb_start_off = v, cx), cx))
             .child(row("Show skip notifications", "With an “Unskip” button", switch("sbn", s.sb_notify, |s, v| s.sb_notify = v, cx), cx))
             .child(row("Minimum segment duration (seconds)", "", text_field(&self.input("sb_min"), 100., cx), cx))
             .child(row("Server", "", text_field(&self.input("sb_server"), 320., cx), cx))
@@ -1156,6 +1182,8 @@ impl SettingsPage {
                 card(cx)
                     .child(row("DeArrow titles", "", switch("dat", s.dearrow_titles, |s, v| s.dearrow_titles = v, cx), cx))
                     .child(row("DeArrow thumbnails", "", switch("dath", s.dearrow_thumbnails, |s, v| s.dearrow_thumbnails = v, cx), cx))
+                    .child(row("DeArrow random frames", "Flow's dearrow_random_frame; use a random frame when a video has no DeArrow thumbnail", switch("t1-dearrow-random", s.dearrow_random_frame, |s, v| s.dearrow_random_frame = v, cx), cx))
+                    .child(row("Submit SponsorBlock segments", "Flow's sb_submit_enabled; shows the action in the player menu", switch("t1-sb-submit", s.sb_submit_enabled, |s, v| s.sb_submit_enabled = v, cx), cx))
                     .child(row("Return YouTube Dislike", "", switch("ryd", s.ryd, |s, v| s.ryd = v, cx), cx)),
             )
     }
@@ -1316,7 +1344,11 @@ impl SettingsPage {
                     .child(row("Hide channel avatars", "", switch("ha", s.hide_channel_avatars, |s, v| s.hide_channel_avatars = v, cx), cx))
                     .child(row("Hide chapters", "", switch("hch", s.hide_chapters, |s, v| s.hide_chapters = v, cx), cx))
                     .child(row("Hide Explore / trending", "", switch("he", s.hide_explore, |s, v| s.hide_explore = v, cx), cx))
-                    .child(row("Hide watched videos in feeds", "", switch("hw2", s.hide_watched_in_feed, |s, v| s.hide_watched_in_feed = v, cx), cx)),
+                    .child(row("Hide watched videos in feeds", "", switch("hw2", s.hide_watched_in_feed, |s, v| s.hide_watched_in_feed = v, cx), cx))
+                    .child(row("Hide watched Shorts", "Flow's hide_watched_shorts", switch("t1-hide-watched-shorts", s.hide_watched_shorts, |s, v| s.hide_watched_shorts = v, cx), cx))
+                    .child(row("Show related videos", "Flow's show_related_videos (the inverse of Hide related above)", switch("t1-show-related", s.show_related_videos, |s, v| s.show_related_videos = v, cx), cx))
+                    .child(row("Notes order", "Flow's notes_sort; how private notes are listed", self.choice("t1-notes-sort", &[("created".to_string(), "By date"), ("video".to_string(), "By video")], if s.notes_sort.is_empty() { "created".to_string() } else { s.notes_sort.clone() }, |s, v| s.notes_sort = v, cx), cx))
+                    .child(row("Remind about upcoming videos", "Flow's upcoming_video_reminders; upcoming premieres in Subscriptions", switch("t1-upcoming-reminders", s.upcoming_video_reminders, |s, v| s.upcoming_video_reminders = v, cx), cx)),
             )
             .child(
                 card(cx)
@@ -1361,12 +1393,21 @@ impl SettingsPage {
                     .child(row("Hidden videos", "", div(), cx))
                     .child(div().py_2().child(if s.hidden_videos.is_empty() { div().text_xs().text_color(p.text2).child(t("None")).into_any_element() } else { hidden.into_any_element() })),
             )
-            .child(card(cx).child(row(
-                "Show hide button on video cards",
-                "A × in the top-right corner hides a video, with a moment to undo it",
-                switch("hbc", s.hide_button_on_cards, |s, v| s.hide_button_on_cards = v, cx),
-                cx,
-            )))
+            .child(card(cx)
+                .child(row("Show hide button on video cards",
+                    "A × in the top-right corner hides a video, with a moment to undo it",
+                    switch("hbc", s.hide_button_on_cards, |s, v| s.hide_button_on_cards = v, cx),
+                    cx,
+                ))
+                .child(row("Watched after playing", "Flow's watched_threshold; a video counts as watched once this much of it has played", self.choice("t1-watched-threshold", &[(50u32, "50%"), (75, "75%"), (90, "90%"), (95, "95%"), (100, "100%")], s.watched_threshold_pct, |s, v| s.watched_threshold_pct = v, cx), cx))
+                .child(row("Count imported history as watched", "Flow's count_imported_as_watched", switch("t1-count-imported", s.count_imported_as_watched, |s, v| s.count_imported_as_watched = v, cx), cx))
+                .child(row("Hide watched in Subscriptions", "Flow's hide_watched_subscriptions; separate from Home", switch("t1-hide-watched-subs", s.hide_watched_subscriptions, |s, v| s.hide_watched_subscriptions = v, cx), cx))
+                .child(row("Hide watched in Up next", "Flow's hide_watched_suggestions", switch("t1-hide-watched-sugg", s.hide_watched_suggestions, |s, v| s.hide_watched_suggestions = v, cx), cx))
+                .child(row("Show watch progress on cards", "Flow's show_watch_progress; the bar under each thumbnail", switch("t1-show-progress", s.show_watch_progress, |s, v| s.show_watch_progress = v, cx), cx))
+                .child(row("Remove watched from Watch later", "Flow's remove_watched_from_watch_later", switch("t1-remove-wl", s.remove_watched_from_watch_later, |s, v| s.remove_watched_from_watch_later = v, cx), cx))
+                .child(row("Label paid promotions", "Flow's paid_promotion_label; a note when the description says so", switch("t1-paid-label", s.paid_promotion_label, |s, v| s.paid_promotion_label = v, cx), cx))
+                .child(row("Private notes", "Flow's notes; kept in the kv store on this device", switch("t1-notes", s.notes_enabled, |s, v| s.notes_enabled = v, cx), cx))
+                .child(row("DeArrow badge", "Flow's dearrow_badge_enabled; marks thumbnails DeArrow replaced", switch("t1-dearrow-badge", s.dearrow_badge_enabled, |s, v| s.dearrow_badge_enabled = v, cx), cx)))
     }
 
     fn subscriptions(&self, cx: &mut Context<Self>) -> Div {
@@ -1381,6 +1422,14 @@ impl SettingsPage {
             .child(row("Include Shorts in feed", "Extra request per channel", switch("fis", s.feed_include_shorts, |s, v| s.feed_include_shorts = v, cx), cx))
             .child(row("Include live streams in feed", "", switch("fil", s.feed_include_live, |s, v| s.feed_include_live = v, cx), cx))
             .child(row("Group videos by day", "", switch("fgd", s.feed_group_by_day, |s, v| s.feed_group_by_day = v, cx), cx))
+            .child(row("Channel page opens on Videos", "Flow's channel_opens_on_videos", switch("t1-channel-videos", s.channel_opens_on_videos, |s, v| s.channel_opens_on_videos = v, cx), cx))
+            .child(row("Show videos in the All view", "Flow's subscription_show_*", switch("t1-subs-videos", s.subscription_show_videos, |s, v| s.subscription_show_videos = v, cx), cx))
+            .child(row("Show Shorts in the All view", "", switch("t1-subs-shorts", s.subscription_show_shorts, |s, v| s.subscription_show_shorts = v, cx), cx))
+            .child(row("Show live in the All view", "", switch("t1-subs-live", s.subscription_show_live, |s, v| s.subscription_show_live = v, cx), cx))
+            .child(row("Show upcoming in the All view", "", switch("t1-subs-upcoming", s.subscription_show_upcoming, |s, v| s.subscription_show_upcoming = v, cx), cx))
+            .child(row("Hide unplayable subscriptions", "Flow's hide_unplayable_subscriptions; mark channels whose feed never loads", switch("t1-hide-unplayable", s.hide_unplayable_subscriptions, |s, v| s.hide_unplayable_subscriptions = v, cx), cx))
+            .child(row("Check subscriptions every", "Flow's subscription_check_interval_minutes; 0 = 30 minutes", self.choice("t1-subs-interval", &[(0u32, "On open"), (15, "15 min"), (30, "30 min"), (60, "1 hour"), (360, "6 hours")], s.subscription_check_interval_minutes, |s, v| s.subscription_check_interval_minutes = v, cx), cx))
+            .child(row("Download new uploads automatically", "Flow's channel_auto_download_enabled", switch("t1-auto-dl-channel", s.channel_auto_download_enabled, |s, v| s.channel_auto_download_enabled = v, cx), cx))
     }
 
     fn privacy(&self, cx: &mut Context<Self>) -> Div {
@@ -1476,6 +1525,12 @@ impl SettingsPage {
                 self.choice("df", &crate::downloads::FORMATS.iter().map(|&(k, l, _)| (k.to_string(), l)).collect::<Vec<_>>(), s.download_format.clone(), |s, v| s.download_format = v, cx),
                 cx,
             ))
+            .child(row("Save a subtitle file with downloads", "Flow's download_subtitle_file; in the caption language", switch("t1-dl-subs", s.download_subtitle_file, |s, v| s.download_subtitle_file = v, cx), cx))
+            .child(row("Ask about subtitles every download", "Flow's download_ask_every_time", switch("t1-dl-ask", s.download_ask_every_time, |s, v| s.download_ask_every_time = v, cx), cx))
+            .child(row("Confirm before deleting a download", "Flow's downloads_confirm_delete", switch("t1-dl-confirm", s.download_confirm_delete, |s, v| s.download_confirm_delete = v, cx), cx))
+            .child(row("Download when a video is opened", "Flow's auto_download_opened_videos (queued in the default format)", switch("t1-dl-opened", s.auto_download_opened_videos, |s, v| s.auto_download_opened_videos = v, cx), cx))
+            .child(row("Fragment connections per download", "Flow's download_threads (0 = 8)", self.choice("t1-dl-threads", &[(0u32, "8"), (1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "16")], s.download_threads, |s, v| s.download_threads = v, cx), cx))
+            .child(row("Downloads at once", "Flow's concurrent_downloads (0 = 3)", self.choice("t1-dl-concurrent", &[(0u32, "3"), (1, "1"), (2, "2"), (3, "3"), (5, "5"), (8, "8")], s.concurrent_downloads, |s, v| s.concurrent_downloads = v, cx), cx))
             .child(row(
                 "yt-dlp",
                 &match &self.ytdlp_version {
@@ -1583,6 +1638,7 @@ impl SettingsPage {
                 row("Updates", &text, btn, cx)
             })
             .child(row("Check for updates at startup", "", switch("upd-auto", s.check_updates, |s, v| s.check_updates = v, cx), cx))
+            .child(row("Open the update page at launch", "When a new version is found, show its page instead of only the notice (Flow's update_page_on_launch)", switch("upd-page-launch", s.update_page_on_launch, |s, v| s.update_page_on_launch = v, cx), cx))
             .child(row("Delete downloaded installer after update", "Frees disk space once the update finishes installing", switch("upd-del", s.delete_installer_after_update, |s, v| s.delete_installer_after_update = v, cx), cx))
             .child(row("Releases", "Changelog and downloads on GitHub", pill("upd-page", Some("external-link"), "Open", cx).on_click(|_, _, _| {
                 let _ = open::that(crate::updater::RELEASES_PAGE);

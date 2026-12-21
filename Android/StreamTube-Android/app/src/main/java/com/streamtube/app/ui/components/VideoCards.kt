@@ -72,7 +72,16 @@ fun rememberBranding(video: VideoItem): Branding {
     val b by produceState(initial, video.id) {
         value = runCatching { c.deArrow.branding(s.daServer, s.daThumbServer, video.id) }.getOrDefault(Branding(null, null))
     }
-    return Branding(b.title.takeIf { s.daTitles }, b.thumbnail.takeIf { s.daThumbnails })
+    val thumb = when {
+        b.thumbnail != null && s.daThumbnails -> b.thumbnail
+        // Flow's dearrow_random_frame: deterministic pseudo-random frame via the DeArrow thumb server.
+        s.daThumbnails && s.dearrowRandomFrame && video.durationSec > 0 -> {
+            val t = ((video.id.hashCode().toLong() and 0x7fffffffL) % video.durationSec).toDouble()
+            "${s.daThumbServer.trimEnd('/')}/api/v1/getThumbnail?videoID=${video.id}&time=$t"
+        }
+        else -> null
+    }
+    return Branding(b.title.takeIf { s.daTitles }, thumb)
 }
 
 @Composable
@@ -120,7 +129,13 @@ fun VideoThumbnail(
                 }
             }
         }
-        if (progress > 0.01f) {
+        // Flow's dearrow_badge_enabled: mark DeArrow-replaced thumbnails.
+        if (thumbnailOverride != null && LocalSettings.current.dearrowBadgeEnabled) {
+            Text("DeArrow", color = androidx.compose.ui.graphics.Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(3.dp))
+                    .background(extra.badge).padding(horizontal = 4.dp, vertical = 1.dp))
+        }
+        if (progress > 0.01f && LocalSettings.current.showWatchProgress) {
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.35f)))
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(MaterialTheme.colorScheme.primary))
         }

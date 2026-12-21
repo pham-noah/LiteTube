@@ -12,6 +12,8 @@ class ContentFilter(
     private val settings: AppSettings,
     private val blockedChannels: Set<String>,
     private val watched: Set<String>,
+    /** watched progress by video id (fraction 0..1); when given, `watched` ids are only "watched" at/above `watchedThresholdPct` */
+    private val watchedProgress: Map<String, Float> = emptyMap(),
 ) {
     private val keywords = settings.blockedKeywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
@@ -27,7 +29,16 @@ class ContentFilter(
         if (!allowShorts && settings.hideShorts && v.isShort) return false
         if (settings.hideLive && v.isLive) return false
         if (settings.hideUpcoming && v.isUpcoming) return false
-        if (settings.hideWatched && v.id in watched) return false
+        // Flow's `watched_threshold`: with a progress map, an id only hides at
+        // or above the threshold percent; callers with no map keep the old
+        // "any history entry hides" behaviour for the ids they pass.
+        val isWatched = if (watchedProgress.isNotEmpty()) {
+            (watchedProgress[v.id] ?: 0f) >= settings.watchedThresholdPct.coerceIn(1, 100) / 100f
+        } else {
+            v.id in watched
+        }
+        if (settings.hideWatched && isWatched) return false
+        if (settings.hideWatchedShorts && v.isShort && isWatched) return false
         if (keywords.isNotEmpty()) {
             val t = v.title.lowercase()
             val c = v.channelName.lowercase()

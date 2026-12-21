@@ -27,7 +27,7 @@ class DownloadRepository(
 ) {
     val downloads: Flow<List<DownloadEntity>> = db.downloads().all()
 
-    suspend fun enqueue(video: VideoItem, audioOnly: Boolean, quality: Int): Long {
+    suspend fun enqueue(video: VideoItem, audioOnly: Boolean, quality: Int, includeSubs: Boolean = settings.current.downloadSubtitleFile): Long {
         val label = if (audioOnly) "Audio" else "${quality}p"
         val id = db.downloads().insert(
             DownloadEntity(
@@ -36,16 +36,16 @@ class DownloadRepository(
                 qualityLabel = label, status = DownloadEntity.QUEUED,
             )
         )
-        start(id, quality)
+        start(id, quality, includeSubs)
         return id
     }
 
-    private fun start(id: Long, quality: Int) {
+    private fun start(id: Long, quality: Int, includeSubs: Boolean = settings.current.downloadSubtitleFile) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(if (settings.current.dlWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setInputData(workDataOf(DownloadWorker.KEY_ID to id, DownloadWorker.KEY_QUALITY to quality))
+            .setInputData(workDataOf(DownloadWorker.KEY_ID to id, DownloadWorker.KEY_QUALITY to quality, DownloadWorker.KEY_SUBS to includeSubs, DownloadWorker.KEY_THREADS to settings.current.downloadThreads, DownloadWorker.KEY_LIMIT to settings.current.concurrentDownloads))
             .setConstraints(constraints)
             .addTag("download")
             .build()

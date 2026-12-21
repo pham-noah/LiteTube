@@ -181,7 +181,13 @@ impl ShortsPage {
                 this.loading = false;
                 let s = store::settings_snapshot();
                 let mut seen: std::collections::HashSet<String> = this.list.iter().map(|v| v.id.clone()).collect();
+                let watched = store::progress_map();
                 for v in res.0 {
+                    // Flow's `hide_watched_shorts`: drop already-watched Shorts
+                    // from the feed (the opened/playing one stays, it is in `seen`).
+                    if s.hide_watched_shorts && watched.get(&v.id).is_some_and(|(p, d)| store::is_watched(*p, *d)) {
+                        continue;
+                    }
                     if !store::is_filtered(&VideoItem { is_short: false, ..v.clone() }, &s) && seen.insert(v.id.clone()) {
                         this.list.push(v);
                     }

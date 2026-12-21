@@ -303,6 +303,9 @@ interface FeedDao {
     @Query("SELECT * FROM feed ORDER BY uploadedAt DESC LIMIT :n")
     suspend fun latest(n: Int): List<FeedVideo>
 
+    @Query("SELECT videoId FROM feed WHERE channelUrl = :channelUrl")
+    suspend fun idsForChannel(channelUrl: String): List<String>
+
     @Upsert suspend fun upsert(v: List<FeedVideo>)
 
     @Query("DELETE FROM feed WHERE channelUrl NOT IN (SELECT channelUrl FROM subscriptions)")

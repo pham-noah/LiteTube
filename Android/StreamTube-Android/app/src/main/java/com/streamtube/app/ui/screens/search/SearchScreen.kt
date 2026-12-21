@@ -181,10 +181,12 @@ fun SearchScreen(initial: String?) {
     var editing by remember { mutableStateOf(initial.isNullOrBlank()) }
     var confirmDelete by remember { mutableStateOf<String?>(null) }
     val submitted by vm.submitted.collectAsState()
+    val searchSettings = com.streamtube.app.ui.LocalSettings.current
 
     LaunchedEffect(Unit) {
         if (!initial.isNullOrBlank() && submitted == null) vm.submit(initial)
-        if (editing) focus.requestFocus()
+        // Flow's search_auto_keyboard: focused search box (keyboard up) on entry.
+        if (editing || searchSettings.searchAutoKeyboard) focus.requestFocus()
     }
 
     fun go(q: String) {

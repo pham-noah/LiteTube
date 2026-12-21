@@ -79,6 +79,19 @@ class SponsorBlock {
         return list
     }
 
+    /** Submits a segment at [startSec]..[endSec] for [videoId] (Flow's sb_submit_enabled). Returns true on success. */
+    suspend fun submitSegment(server: String, userId: String, videoId: String, category: SbCategory, startSec: Double, endSec: Double): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = okhttp3.FormBody.Builder()
+                .add("videoID", videoId).add("userID", userId)
+                .add("category", category.key).add("actionType", "skip")
+                .add("segment", "[${"%.3f".format(startSec)}, ${"%.3f".format(endSec)}]")
+                .build()
+            val req = Request.Builder().url("${server.trimEnd('/')}/api/skipSegments").post(body).build()
+            Http.client.newCall(req).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+    }
+
     /** Tells the server a segment was skipped, which counts toward the submitter's stats. */
     suspend fun reportSkip(server: String, uuid: String) = withContext(Dispatchers.IO) {
         runCatching {

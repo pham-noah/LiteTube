@@ -284,6 +284,14 @@ impl WatchPage {
         }
         s.make_chat(window, cx);
         s.load(cx);
+        // Flow's `auto_download_opened_videos`: queue the opened video in the
+        // default format; `channel_auto_download_enabled` lives in the feed
+        // refresh (see `feed::refresh`).
+        if store::settings_snapshot().auto_download_opened_videos {
+            let stub = VideoItem { id: s.id.clone(), thumbnail: innertube::default_thumb(&s.id), ..Default::default() };
+            let fmt = store::settings_snapshot().download_format.clone();
+            crate::downloads::start(stub, Some(fmt), cx);
+        }
         s
     }
 
@@ -418,6 +426,10 @@ impl WatchPage {
     }
 
     fn render_chat(&mut self, height: Option<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // Flow's `live_chat_enabled`: off hides the panel entirely.
+        if !store::settings_snapshot().live_chat_enabled {
+            return None;
+        }
         let live = self.info.ready().map(|w| w.live_chat.is_some()).unwrap_or(false);
         let p = pal(cx);
         let chat = self.chat.as_ref()?;
@@ -683,12 +695,15 @@ impl WatchPage {
             return;
         }
         if let Some(v) = next {
+            // Flow's `autoplay_countdown_seconds`: how long to wait before
+            // moving on (0 keeps the long-standing 1.5s gap).
+            let wait_ms = if s.autoplay_countdown_seconds == 0 { 1500 } else { s.autoplay_countdown_seconds as u64 * 1000 };
             toast(cx, tf!("Up next: {0}", v.title));
             let id = v.id.clone();
             let playback = self.player.clone();
             let finished = self.id.clone();
             cx.spawn(async move |_, cx| {
-                cx.background_executor().timer(std::time::Duration::from_millis(1500)).await;
+                cx.background_executor().timer(std::time::Duration::from_millis(wait_ms)).await;
                 let _ = cx.update(|cx| {
                     let p = playback.read(cx);
                     let still_ended = player(cx) == playback && p.eof && p.video.as_ref().is_some_and(|video| video.id == finished);
@@ -1060,6 +1075,51 @@ impl WatchPage {
                 }
             }))
             .child(selectable_text(SharedString::from(format!("watch-meta-{}", w.id)), format!("{views}  {}", w.date_text)).text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text))
+            // Flow's `paid_promotion_label`: best-effort label from the text
+            // the app already has (see `store::looks_like_paid_promotion`).
+            .when(s.paid_promotion_label && store::looks_like_paid_promotion(&w.title, &w.description), |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.text2)
+                        .child(icon("badge-percent").size_3p5())
+                        .child(translate("Paid promotion")),
+                )
+            })
+            // Flow's notes: a private note on this video, editable inline.
+            .when(s.notes_enabled, |d| {
+                let note = store::video_note(&w.id);
+                let vid = w.id.clone();
+                d.child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap_2()
+                        .text_sm()
+                        .text_color(p.text)
+                        .child(icon("notebook-pen").size_4().text_color(p.text2))
+                        .child(div().flex_1().min_w_0().child(if note.is_empty() { translate("Add a note").to_string() } else { note.clone() }))
+                        .child(
+                            pill("note-edit", Some("pencil"), "Edit", cx).on_click(move |_, window, cx| {
+                                let vid2 = vid.clone();
+                                crate::ui::app::prompt_text(
+                                    &translate("Private note"),
+                                    &translate("Only on this device"),
+                                    window,
+                                    cx,
+                                    move |text, _, cx| {
+                                        store::set_video_note(&vid2, &text);
+                                        cx.refresh_windows();
+                                    },
+                                );
+                            }),
+                        ),
+                )
+            })
             .child(div().text_sm().text_color(p.text).child(rich_text_with_links("desc-text", desc, &w.description_links)))
             .when(expanded && !chapters.is_empty() && !s.hide_chapters, |d| {
                 let radius = rems(0.375 * thumbnail_corner_scale());
@@ -2128,7 +2188,9 @@ impl WatchPage {
     fn render_related(&mut self, w: &WatchInfo, cx: &mut Context<Self>) -> AnyElement {
         let p = pal(cx);
         let s = store::settings_snapshot();
-        if s.hide_related {
+        // Flow's `show_related_videos` (inverse of `hide_related`): either hides
+        // the column; `hide_related` stays for the existing Settings row.
+        if s.hide_related || !s.show_related_videos {
             return div().into_any_element();
         }
         let autoplay = s.autoplay_next;
@@ -2170,6 +2232,8 @@ impl WatchPage {
         for it in &w.related {
             match it {
                 Item::Video(v) if store::is_filtered(v, &s) => {}
+                // Flow's `hide_watched_suggestions`: watched videos leave Up next.
+                Item::Video(v) if s.hide_watched_suggestions && is_watched(&v.id, cx) => {}
                 Item::Video(v) if v.is_short => shorts.push(v.clone()),
                 Item::Video(v) => col = col.child(compact_row(v, thumb_size, false, None, Vec::new(), cx)),
                 Item::Playlist(pl) => {

@@ -543,7 +543,8 @@ pub fn hls_media_name(l: &str) -> Option<String> {
     Some(rest.split('"').next()?.to_string())
 }
 
-/// Which HLS audio rendition to play: the user's pick, else the original
+/// Which HLS audio rendition to play: the user's pick, else the preferred
+/// audio language (Flow's `preferred_audio_language`), else the original
 /// (when forced) or the interface-language dub, else the original.
 pub fn hls_audio_choice(info: &StreamInfo, picked: Option<&str>) -> Option<String> {
     if info.audio.is_empty() {
@@ -554,6 +555,21 @@ pub fn hls_audio_choice(info: &StreamInfo, picked: Option<&str>) -> Option<Strin
     }
     let st = crate::store::settings_snapshot();
     let original = info.audio.iter().find(|a| a.audio_default).and_then(|a| a.audio_language.clone());
+    let preferred = st.preferred_audio_language.trim().to_lowercase();
+    if !preferred.is_empty() {
+        if let Some(a) = info.audio.iter().find(|a| {
+            let code = a.audio_language.as_deref().unwrap_or_default().to_lowercase();
+            code == preferred || code.starts_with(&format!("{preferred}-")) || code.starts_with(&format!("{preferred}_"))
+        }) {
+            return a.audio_language.clone();
+        }
+        if let Some(a) = info.audio.iter().find(|a| {
+            let code = a.quality_label.to_lowercase();
+            code == preferred || code.starts_with(&format!("{preferred}-"))
+        }) {
+            return a.audio_language.clone();
+        }
+    }
     if !st.original_audio {
         let lang = st.language.to_lowercase();
         if let Some(a) = info.audio.iter().find(|a| {
@@ -1471,11 +1487,15 @@ pub fn pick_formats<'a>(
     let st = crate::store::settings_snapshot();
     // "Enhanced bitrate": the highest-bitrate stream at the chosen resolution, whatever its codec
     let enhanced = st.enhanced_bitrate;
+    let cap30 = st.limit_frame_rate_30;
     let video = info
         .video
         .iter()
         .filter(|f| max_height == 0 || fmt_class(f) <= max_height)
-        .max_by_key(|f| if enhanced { (fmt_class(f), sdr(f), f.fps, f.bitrate as u32 / 1000, codec_rank(f)) } else { (fmt_class(f), sdr(f), f.fps, codec_rank(f), f.bitrate as u32 / 1000) })
+        .max_by_key(|f| {
+            let fps = if cap30 { f.fps.min(30) } else { f.fps };
+            if enhanced { (fmt_class(f), sdr(f), fps, f.bitrate as u32 / 1000, codec_rank(f)) } else { (fmt_class(f), sdr(f), fps, codec_rank(f), f.bitrate as u32 / 1000) }
+        })
         .or_else(|| info.video.iter().min_by_key(|f| fmt_class(f)));
     let audio = {
         let mut cands: Vec<&StreamFormat> = info.audio.iter().collect();
@@ -1483,6 +1503,26 @@ pub fn pick_formats<'a>(
             let l: Vec<&StreamFormat> = cands.iter().copied().filter(|a| a.audio_language.as_deref() == Some(lang)).collect();
             if !l.is_empty() {
                 cands = l;
+            }
+        } else if !st.preferred_audio_language.trim().is_empty() {
+            // Flow's `preferred_audio_language`: a code like "en" / "de" wins
+            // over the interface-language dub rule below.
+            let pref = st.preferred_audio_language.trim().to_lowercase();
+            let l: Vec<&StreamFormat> = cands
+                .iter()
+                .copied()
+                .filter(|a| {
+                    let code = a.audio_language.as_deref().unwrap_or_default().to_lowercase();
+                    code == pref || code.starts_with(&format!("{pref}-")) || code.starts_with(&format!("{pref}_"))
+                })
+                .collect();
+            if !l.is_empty() {
+                cands = l;
+            } else {
+                let d: Vec<&StreamFormat> = cands.iter().copied().filter(|a| a.audio_default).collect();
+                if !d.is_empty() {
+                    cands = d;
+                }
             }
         } else if !st.original_audio
             && cands.iter().any(|a| a.audio_language.as_deref().map(|l| l.starts_with(&st.language)).unwrap_or(false))
@@ -1520,10 +1560,14 @@ pub fn playback_stream<'a>(
         return info.hls_url.as_deref().map(PlaybackStream::Hls);
     }
     let (video, audio) = pick_formats(info, quality, codec, language);
+    let cap30 = crate::store::settings_snapshot().limit_frame_rate_30;
     let best_variant = |formats: &'a [StreamFormat]| {
         formats.iter()
             .filter(|f| quality == 0 || fmt_class(f) <= quality)
-            .max_by_key(|f| (prefer_avc && is_avc(&f.codecs), fmt_class(f), f.fps, f.bitrate))
+            .max_by_key(|f| {
+                let fps = if cap30 { f.fps.min(30) } else { f.fps };
+                (prefer_avc && is_avc(&f.codecs), fmt_class(f), fps, f.bitrate)
+            })
     };
     let video = if prefer_avc { best_variant(&info.video).or(video) } else { video };
     let video = video.filter(|_| !audio_only);

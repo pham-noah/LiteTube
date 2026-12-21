@@ -1077,6 +1077,22 @@ impl Player {
             return;
         }
         self.finish_playback_history();
+        // Flow's `remove_watched_from_watch_later`: a finished video leaves
+        // the local Watch later list (queue playback counts as finished too).
+        if store::settings_snapshot().remove_watched_from_watch_later {
+            if let Some(v) = &self.video {
+                let id = v.id.clone();
+                store::remove_from_watch_later(&id);
+            }
+        }
+        // Flow's `queue_autoplay_enabled`: with it off, a queue stops at the
+        // end of each video instead of advancing (Up next in the watch page
+        // still applies — that is `autoplay_next`, not the queue).
+        if !store::settings_snapshot().queue_autoplay_enabled {
+            cx.emit(PlayerEvent::Ended);
+            self.sync_idle(cx);
+            return;
+        }
         if let Some(pos) = self.queue_pos {
             if pos + 1 < self.queue.len() {
                 self.play_queue_index(pos + 1, cx);
@@ -1452,6 +1468,10 @@ impl Player {
     }
 
     pub fn play_with_pause(&mut self, video: VideoItem, start: Option<f64>, start_paused: bool, cx: &mut Context<Self>) {
+        // Flow's `start_videos_paused`: the setting wins over the caller's
+        // default but never overrides an explicit paused start (session
+        // restore, Shorts handoff) — those callers pass `true` already.
+        let start_paused = start_paused || store::settings_snapshot().start_videos_paused;
         // a new video ends any sleep timer armed for the previous one
         self.sleep_after_current = false;
         self.sleep_tick = None;
@@ -1529,7 +1549,7 @@ impl Player {
         if s.annotations {
             self.load_annotations(cx);
         }
-        if s.sponsorblock {
+        if s.sponsorblock && !s.sb_start_off {
             let segment_id = id.clone();
             cx.spawn(async move |this, cx| {
                 let segments = blocking(move || {
@@ -1749,9 +1769,18 @@ impl Player {
         mpv.set("af", &audio_filter_opts(&s.eq_preset, s.normalize_volume, s.stable_volume, s.trim_silence, info.loudness_db));
         mpv.set("vf", rotation_filter(self.rotation));
         let is_short = self.video.as_ref().is_some_and(|v| v.is_short) && !info.is_live;
+        // Flow's `lower_quality_when_small`: a mini/PiP-sized surface (the
+        // rendered height is at most 720p) caps the stream at 720p. This is
+        // the stream-height signal the controller has; the view's render-size
+        // cap already limits decode cost, so this only thins the download.
+        let quality = if s.lower_quality_when_small && self.quality > 720 && self.current_height() > 0 && self.current_height() <= 720 {
+            720
+        } else {
+            self.quality
+        };
         let selection = streams::playback_stream(
             &info,
-            self.quality,
+            quality,
             &s.codec_pref,
             self.audio_track.as_deref(),
             self.audio_only,
@@ -1761,14 +1790,14 @@ impl Player {
         let src = match selection {
             Some(streams::PlaybackStream::Hls(url)) if info.hls_only || is_short => {
                 let audio = streams::hls_audio_choice(&info, self.audio_track.as_deref());
-                let source = super::proxy::playback_hls(url, self.quality, audio.as_deref(), self.recovering_picture);
+                let source = super::proxy::playback_hls(url, quality, audio.as_deref(), self.recovering_picture);
                 if !is_short && !info.is_live && source != url {
-                    super::proxy::prefetch_opening(url, self.quality, audio.as_deref(), self.recovering_picture, start.unwrap_or(0.0));
+                    super::proxy::prefetch_opening(url, quality, audio.as_deref(), self.recovering_picture, start.unwrap_or(0.0));
                 }
                 if is_short && !self.recovering_picture && source != url && start.unwrap_or(0.0) == 0.0 {
                     opening = super::shorts_preload::hls_opening_seconds(
                         url,
-                        self.quality,
+                        quality,
                         audio.as_deref(),
                     )
                     .unwrap_or(0.0);
@@ -1779,7 +1808,7 @@ impl Player {
                 // Route live HLS through the local proxy so quality selection, retries,
                 // and SOCKS proxies work reliably (#442, #330).
                 let audio = streams::hls_audio_choice(&info, self.audio_track.as_deref());
-                Some(super::proxy::local_hls(url, self.quality, audio.as_deref()))
+                Some(super::proxy::local_hls(url, quality, audio.as_deref()))
             }
             Some(streams::PlaybackStream::Muxed(m)) => {
                 // Always through the local proxy: it turns mpv's open-ended Range
@@ -1863,7 +1892,7 @@ impl Player {
         mpv.set("sub-delay", &format!("{:.3}", s.caption_delay_ms as f64 / 1000.0));
         mpv.set("sub-font-size", &s.caption_size.clamp(CAPTION_SIZE_MIN, CAPTION_SIZE_MAX).to_string());
         mpv.set("sub-font", caption_font(&s.caption_font));
-        mpv.set("sub-bold", "yes");
+        mpv.set("sub-bold", if s.caption_bold { "yes" } else { "no" });
         mpv.set("sub-hinting", "light");
         mpv.set("sub-visibility", "no");
         mpv.set("sub-margin-y", &self.caption_margin.get().to_string());
@@ -2048,6 +2077,9 @@ impl Player {
     }
 
     pub fn set_quality(&mut self, q: u32, cx: &mut Context<Self>) {
+        // Flow's `lower_quality_when_small` is applied at load time in
+        // `load_current`/`streams::playback_stream` (it needs the rendered
+        // player size, which the view owns); here an explicit pick is honoured.
         if q > 0 && store::settings_snapshot().remember_quality {
             store::update_settings(|s| s.default_quality = q);
         }
@@ -2076,9 +2108,10 @@ impl Player {
     }
 
     pub fn available_qualities(&self) -> Vec<u32> {
+        let cap30 = store::settings_snapshot().limit_frame_rate_30;
         self.streams
             .as_ref()
-            .map(|s| quality_options(s).into_iter().map(|(q, _)| q).collect())
+            .map(|s| quality_options_capped(s, cap30).into_iter().map(|(q, _)| q).collect())
             .unwrap_or_default()
     }
 
@@ -2107,9 +2140,10 @@ impl Player {
 
     /// Highest frame rate offered at a quality class, for the quality menu.
     pub fn quality_fps(&self, q: u32) -> f64 {
+        let cap30 = store::settings_snapshot().limit_frame_rate_30;
         self.streams
             .as_ref()
-            .and_then(|s| quality_options(s).into_iter().find(|(class, _)| *class == q).map(|(_, fps)| fps))
+            .and_then(|s| quality_options_capped(s, cap30).into_iter().find(|(class, _)| *class == q).map(|(_, fps)| fps))
             .unwrap_or(0.0)
     }
 
@@ -2246,10 +2280,25 @@ impl Player {
         cx.notify();
     }
 
+    /// Flow's `resume_rewind_min_pause_seconds`: only rewind when the pause
+    /// was at least this long (0 = always when `resume_rewind_seconds` is on).
+    pub fn resume_rewind_ok(&self) -> bool {
+        let min_pause = store::settings_snapshot().resume_rewind_min_pause_seconds;
+        if min_pause == 0 {
+            return true;
+        }
+        self.paused_since.is_some_and(|t| t.elapsed() >= std::time::Duration::from_secs(min_pause as u64))
+    }
+
     pub fn set_paused(&mut self, p: bool, cx: &mut App) {
         if !p && store::settings_snapshot().resume_playback {
-            if let Some(position) = self.updated_position_while_paused() {
-                self.seek_to(position);
+            // Flow's `resume_rewind_min_pause_seconds`: only jump back when
+            // the pause was long enough (see `resume_rewind_ok`).
+            if self.resume_rewind_ok() {
+                if let Some(position) = self.updated_position_while_paused() {
+                    let rewind = store::settings_snapshot().resume_rewind_seconds as f64;
+                    self.seek_to(if rewind > 0.0 { (position - rewind).max(0.0) } else { position });
+                }
             }
         }
         if let Some(m) = &self.mpv {
@@ -2494,6 +2543,15 @@ impl Player {
         self.muted = !self.muted;
         if let Some(m) = &self.mpv {
             m.set_flag("mute", self.muted || self.muted_by_sb);
+        }
+        // Flow's `pause_video_when_muted`: muting pauses (unmuting does not
+        // resume on its own — the user presses play, like a one-way switch).
+        if self.muted && store::settings_snapshot().pause_video_when_muted && !self.paused && !self.loading {
+            if let Some(m) = &self.mpv {
+                m.set_flag("pause", true);
+            }
+            self.paused = true;
+            self.paused_since = Some(Instant::now());
         }
     }
 
@@ -3397,13 +3455,21 @@ fn quality_formats(info: &StreamInfo) -> &[StreamFormat] {
 }
 
 /// One (class, highest frame rate) entry per resolution, best first.
+/// With `limit_frame_rate_30` (Flow's `limit_frame_rate_30`) rates above 30
+/// are reported as 30 so the menu never offers a 60 fps entry — the picker
+/// then also caps the format it chooses (see `playback_stream`).
 fn quality_options(info: &StreamInfo) -> Vec<(u32, f64)> {
+    quality_options_capped(info, false)
+}
+
+fn quality_options_capped(info: &StreamInfo, cap30: bool) -> Vec<(u32, f64)> {
     let mut options: Vec<(u32, f64)> = Vec::new();
     for f in quality_formats(info).iter().filter(|f| f.height > 0) {
         let class = streams::fmt_class(f);
+        let fps = if cap30 { (f.fps as f64).min(30.0) } else { f.fps as f64 };
         match options.iter_mut().find(|(q, _)| *q == class) {
-            Some((_, fps)) => *fps = fps.max(f.fps as f64),
-            None => options.push((class, f.fps as f64)),
+            Some((_, cur)) => *cur = cur.max(fps),
+            None => options.push((class, fps)),
         }
     }
     options.sort_unstable_by(|a, b| b.0.cmp(&a.0));

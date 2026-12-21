@@ -113,6 +113,40 @@ pub struct Settings {
     pub hide_comments: bool,
     pub hide_related: bool,
     pub hide_watched_in_feed: bool,
+    /// hide watched videos in the Subscriptions feed (Flow's per-surface split;
+    /// the Home feed keeps using `hide_watched_in_feed`)
+    #[serde(default)]
+    pub hide_watched_subscriptions: bool,
+    /// hide watched videos in Up next / related (Flow's `hide_watched_suggestions`)
+    #[serde(default)]
+    pub hide_watched_suggestions: bool,
+    /// hide watched videos in the Shorts feed (Flow's `hide_watched_shorts`)
+    #[serde(default)]
+    pub hide_watched_shorts: bool,
+    /// show a muted preview when hovering a card in a feed (Flow's `feed_autoplay`)
+    #[serde(default = "default_true")]
+    pub feed_autoplay: bool,
+    /// keep the keyboard focused in the search box (Flow's `search_auto_keyboard`)
+    #[serde(default)]
+    pub search_auto_keyboard: bool,
+    /// show the related videos column (Flow's `show_related_videos`; inverse of
+    /// `hide_related` — either hides it)
+    #[serde(default = "default_true")]
+    pub show_related_videos: bool,
+    /// remember the player's picture brightness per video (Flow's
+    /// `remember_brightness_enabled`)
+    #[serde(default)]
+    pub remember_brightness_enabled: bool,
+    /// remind about upcoming premieres in subscriptions (Flow's
+    /// `upcoming_video_reminders`)
+    #[serde(default)]
+    pub upcoming_video_reminders: bool,
+    /// how notes are ordered in a notes list (Flow's `notes_sort`): "created" or "video"
+    #[serde(default)]
+    pub notes_sort: String,
+    /// show a watched-progress bar on video cards (Flow's `show_watch_progress`)
+    #[serde(default)]
+    pub show_watch_progress: bool,
     pub hide_view_counts: bool,
     pub hide_subscriber_counts: bool,
     pub hide_description: bool,
@@ -126,6 +160,152 @@ pub struct Settings {
     pub hidden_videos: Vec<(String, String)>,
     /// draw a × on video cards that hides the video
     pub hide_button_on_cards: bool,
+    /// a video counts as watched once this fraction has played (Flow's
+    /// `watched_threshold`, percent 0..=100; 90 is the long-standing default)
+    #[serde(default = "default_watched_threshold_pct")]
+    pub watched_threshold_pct: u32,
+    /// imported (Takeout/NewPipe/FreeTube) history entries count as watched
+    /// (Flow's `count_imported_as_watched`)
+    #[serde(default)]
+    pub count_imported_as_watched: bool,
+    /// remove a video from the Watch later playlist once it finishes (Flow's
+    /// `remove_watched_from_watch_later`)
+    #[serde(default)]
+    pub remove_watched_from_watch_later: bool,
+    /// private notes on videos / channels are shown (Flow's notes feature;
+    /// notes themselves live in the kv store, see `video_note`)
+    #[serde(default)]
+    pub notes_enabled: bool,
+    /// label paid-promotion videos in the watch page (Flow's
+    /// `paid_promotion_label`); detection below is best-effort
+    #[serde(default)]
+    pub paid_promotion_label: bool,
+    /// ask which subtitle file to save with every download (Flow's
+    /// `download_ask_every_time`)
+    #[serde(default)]
+    pub download_ask_every_time: bool,
+    /// save a subtitle file beside every video download (Flow's
+    /// `download_subtitle_file`)
+    #[serde(default)]
+    pub download_subtitle_file: bool,
+    /// yt-dlp fragment connections per file (Flow's `download_threads`);
+    /// 0 = 8, the value this app has always used
+    #[serde(default)]
+    pub download_threads: u32,
+    /// downloads running at once (Flow's `concurrent_downloads`); 0 = 3,
+    /// the queue's long-standing limit
+    #[serde(default)]
+    pub concurrent_downloads: u32,
+    /// ask before deleting a downloaded file (Flow's `downloads_confirm_delete`)
+    #[serde(default)]
+    pub download_confirm_delete: bool,
+    /// download a video automatically when it is opened (Flow's
+    /// `auto_download_opened_videos`)
+    #[serde(default)]
+    pub auto_download_opened_videos: bool,
+    /// start videos paused (Flow's `start_videos_paused`)
+    #[serde(default)]
+    pub start_videos_paused: bool,
+    /// open videos in fullscreen (Flow's `open_videos_fullscreen`)
+    #[serde(default)]
+    pub open_videos_fullscreen: bool,
+    /// pause playback when the volume is muted (Flow's `pause_video_when_muted`)
+    #[serde(default)]
+    pub pause_video_when_muted: bool,
+    /// start a resumed video this many seconds earlier (Flow's
+    /// `resume_rewind_seconds`); 0 = off, the long-standing behaviour
+    #[serde(default)]
+    pub resume_rewind_seconds: u32,
+    /// only rewind on resume after at least this many seconds were paused
+    /// (Flow's `resume_rewind_min_pause_seconds`); 0 = always when enabled
+    #[serde(default)]
+    pub resume_rewind_min_pause_seconds: u32,
+    /// seconds to wait before autoplay moves on (Flow's
+    /// `autoplay_countdown_seconds`); the long-standing gap is 1.5s in the
+    /// watch page and 0 in a queue, this is the Up-next countdown desktop-wide
+    #[serde(default)]
+    pub autoplay_countdown_seconds: u32,
+    /// autoplay also advances through a queue / playlist (Flow's
+    /// `queue_autoplay_enabled`); on by default today, kept for parity
+    #[serde(default = "default_true")]
+    pub queue_autoplay_enabled: bool,
+    /// custom playback-speed presets offered in the speed menu (Flow's
+    /// `custom_speed_presets`); empty = the built-in chips
+    #[serde(default)]
+    pub custom_speed_presets: Vec<f64>,
+    /// show the custom speed presets (Flow's `custom_speeds_enabled`)
+    #[serde(default)]
+    pub custom_speeds_enabled: bool,
+    /// continuous speed slider in the speed menu (Flow's
+    /// `speed_slider_enabled`); desktop has had the slider since the speed
+    /// menu existed, this gates it for parity with Android
+    #[serde(default = "default_true")]
+    pub speed_slider_enabled: bool,
+    /// preferred audio language code ("" = the original track, Flow's
+    /// `preferred_audio_language`)
+    #[serde(default)]
+    pub preferred_audio_language: String,
+    /// bold caption text (Flow's `subtitle_bold`); desktop captions are bold
+    /// today, this only turns it off when set false explicitly via the toggle
+    /// being off by default in lite mode — see `caption_bold`
+    #[serde(default = "default_true")]
+    pub caption_bold: bool,
+    /// drop to a lower quality while the player window is small (Flow's
+    /// `lower_quality_when_small`)
+    #[serde(default)]
+    pub lower_quality_when_small: bool,
+    /// cap playback at 30 fps (Flow's `limit_frame_rate_30`)
+    #[serde(default)]
+    pub limit_frame_rate_30: bool,
+    /// show the DeArrow badge on thumbnails it replaced (Flow's
+    /// `dearrow_badge_enabled`)
+    #[serde(default)]
+    pub dearrow_badge_enabled: bool,
+    /// fall back to DeArrow's random frame when a video has no DeArrow
+    /// thumbnail (already the behaviour; kept as the named setting)
+    #[serde(default = "default_true")]
+    pub dearrow_random_frame: bool,
+    /// start each video with SponsorBlock off, toggled per video (Flow's
+    /// `sb_start_off`)
+    #[serde(default)]
+    pub sb_start_off: bool,
+    /// show a "submit segment" action in the player menu (Flow's
+    /// `sb_submit_enabled`); submission itself needs a signed-in SB account
+    #[serde(default)]
+    pub sb_submit_enabled: bool,
+    /// enable live chat (Flow's `live_chat_enabled`); off hides the chat panel
+    #[serde(default = "default_true")]
+    pub live_chat_enabled: bool,
+    /// show the update page at launch when a new version exists (Flow's
+    /// `update_page_on_launch`); off keeps today's toast-only behaviour
+    #[serde(default)]
+    pub update_page_on_launch: bool,
+    /// the channel page opens on its Videos tab (Flow's
+    /// `channel_opens_on_videos`); it already does, this is the named control
+    #[serde(default = "default_true")]
+    pub channel_opens_on_videos: bool,
+    /// feed-type filters for the Subscriptions feed (Flow's
+    /// `subscription_show_*`): which kinds the "All" view includes
+    #[serde(default = "default_true")]
+    pub subscription_show_videos: bool,
+    #[serde(default = "default_true")]
+    pub subscription_show_shorts: bool,
+    #[serde(default = "default_true")]
+    pub subscription_show_live: bool,
+    #[serde(default = "default_true")]
+    pub subscription_show_upcoming: bool,
+    /// automatically download new uploads from subscribed channels (Flow's
+    /// `channel_auto_download_enabled`); needs the feed refresh to compare
+    #[serde(default)]
+    pub channel_auto_download_enabled: bool,
+    /// minutes between background subscription checks (Flow's
+    /// `subscription_check_interval_minutes`); 0 = check on open only
+    #[serde(default)]
+    pub subscription_check_interval_minutes: u32,
+    /// hide channels whose feed never returns anything (Flow's
+    /// `hide_unplayable_subscriptions`); they are marked by the refresh
+    #[serde(default)]
+    pub hide_unplayable_subscriptions: bool,
     // Privacy
     pub history_enabled: bool,
     pub search_history_enabled: bool,
@@ -248,6 +428,14 @@ fn default_hwdec() -> String {
     "auto-copy".into()
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_watched_threshold_pct() -> u32 {
+    90
+}
+
 /// The value passed to mpv's `hwdec`; an unknown stored value falls back to
 /// auto-copy, the mode that worked on the widest range of GPUs.
 pub(crate) fn hwdec_value(mode: &str) -> &str {
@@ -347,6 +535,16 @@ impl Default for Settings {
             hide_comments: false,
             hide_related: false,
             hide_watched_in_feed: false,
+            hide_watched_subscriptions: false,
+            hide_watched_suggestions: false,
+            hide_watched_shorts: false,
+            feed_autoplay: true,
+            search_auto_keyboard: false,
+            show_related_videos: true,
+            remember_brightness_enabled: false,
+            upcoming_video_reminders: false,
+            notes_sort: String::new(),
+            show_watch_progress: true,
             hide_view_counts: false,
             hide_subscriber_counts: false,
             hide_description: false,
@@ -357,6 +555,45 @@ impl Default for Settings {
             blocked_channels: Vec::new(),
             hidden_videos: Vec::new(),
             hide_button_on_cards: true,
+            watched_threshold_pct: 90,
+            count_imported_as_watched: true,
+            remove_watched_from_watch_later: false,
+            notes_enabled: false,
+            paid_promotion_label: false,
+            download_ask_every_time: false,
+            download_subtitle_file: false,
+            download_threads: 0,
+            concurrent_downloads: 0,
+            download_confirm_delete: false,
+            auto_download_opened_videos: false,
+            start_videos_paused: false,
+            open_videos_fullscreen: false,
+            pause_video_when_muted: false,
+            resume_rewind_seconds: 0,
+            resume_rewind_min_pause_seconds: 0,
+            autoplay_countdown_seconds: 0,
+            queue_autoplay_enabled: true,
+            custom_speed_presets: Vec::new(),
+            custom_speeds_enabled: false,
+            speed_slider_enabled: true,
+            preferred_audio_language: String::new(),
+            caption_bold: true,
+            lower_quality_when_small: false,
+            limit_frame_rate_30: false,
+            dearrow_badge_enabled: false,
+            dearrow_random_frame: true,
+            sb_start_off: false,
+            sb_submit_enabled: false,
+            live_chat_enabled: true,
+            update_page_on_launch: false,
+            channel_opens_on_videos: true,
+            subscription_show_videos: true,
+            subscription_show_shorts: true,
+            subscription_show_live: true,
+            subscription_show_upcoming: true,
+            channel_auto_download_enabled: false,
+            subscription_check_interval_minutes: 0,
+            hide_unplayable_subscriptions: false,
             history_enabled: true,
             search_history_enabled: true,
             check_updates: true,
@@ -520,6 +757,15 @@ fn normalize_settings(s: &mut Settings) {
     if !matches!(s.hwdec.as_str(), "auto" | "auto-copy" | "no") {
         s.hwdec = default_hwdec();
     }
+    s.watched_threshold_pct = s.watched_threshold_pct.clamp(1, 100);
+    s.download_threads = s.download_threads.min(16);
+    s.concurrent_downloads = s.concurrent_downloads.min(8);
+    s.autoplay_countdown_seconds = s.autoplay_countdown_seconds.min(30);
+    s.resume_rewind_seconds = s.resume_rewind_seconds.min(60);
+    s.resume_rewind_min_pause_seconds = s.resume_rewind_min_pause_seconds.min(600);
+    s.subscription_check_interval_minutes = s.subscription_check_interval_minutes.min(1440);
+    let lang = s.preferred_audio_language.trim().to_string();
+    s.preferred_audio_language = lang;
 }
 
 pub fn settings_snapshot() -> Arc<Settings> {
@@ -1154,20 +1400,75 @@ pub fn progress_map() -> HashMap<String, (f64, f64)> {
         .collect()
 }
 
-/// A video counts as watched once 90% of its length has played. A video with
-/// no known length (a live stream, or metadata that never arrived) never does.
+/// A video counts as watched once `watched_threshold_pct`% of its length has
+/// played (90 by default, Flow's `watched_threshold`). A video with no known
+/// length (a live stream, or metadata that never arrived) never does.
 pub fn is_watched(progress: f64, duration: f64) -> bool {
-    duration.is_finite() && duration > 0.0 && progress.is_finite() && progress >= duration * 0.9
+    is_watched_at(progress, duration, settings_snapshot().watched_threshold_pct as f64 / 100.0)
+}
+
+pub fn is_watched_at(progress: f64, duration: f64, fraction: f64) -> bool {
+    duration.is_finite() && duration > 0.0 && progress.is_finite() && progress >= duration * fraction.clamp(0.01, 1.0)
+}
+
+/// The fraction of a video that counts as watched, from the setting
+/// (`watched_threshold_pct`, Flow's `watched_threshold`). 90 by default.
+pub fn watched_fraction() -> f64 {
+    settings_snapshot().watched_threshold_pct as f64 / 100.0
+}
+
+/// A video counts as watched when the played fraction reaches
+/// `watched_fraction()`; kept for the many call sites that pass progress/
+/// duration explicitly.
+pub fn is_watched_fraction(progress: f64, duration: f64) -> bool {
+    is_watched_at(progress, duration, watched_fraction())
+}
+
+/// Whether a video should be hidden as watched on a surface that opts in
+/// with its own toggle (Home via `hide_watched_in_feed`, Subscriptions via
+/// `hide_watched_subscriptions`, Up next via `hide_watched_suggestions`).
+pub fn is_hidden_watched(progress: f64, duration: f64) -> bool {
+    is_watched_at(progress, duration, watched_fraction())
+}
+
+/// Whether a video downloader-like surface should treat this watched video as
+/// already-imported (Flow's `count_imported_as_watched` gate for imports).
+pub fn counts_as_watched(progress: f64, duration: f64, imported: bool) -> bool {
+    if imported && !settings_snapshot().count_imported_as_watched {
+        return false;
+    }
+    is_watched_at(progress, duration, watched_fraction())
+}
+
+/// Removes `video_id` from every local playlist named "Watch later" (Flow's
+/// `remove_watched_from_watch_later`, applied when a video finishes). The
+/// remote YouTube Watch Later list is handled by the playlist page's own
+/// "Remove watched" action.
+pub fn remove_from_watch_later(video_id: &str) {
+    for p in playlists() {
+        if p.protected && p.name.eq_ignore_ascii_case("Watch later") {
+            playlist_remove(p.id, video_id);
+        }
+    }
+}
+
+/// Whether the given video is in the local protected "Watch later" playlist.
+pub fn is_in_watch_later(video_id: &str) -> bool {
+    playlists()
+        .into_iter()
+        .filter(|p| p.protected && p.name.eq_ignore_ascii_case("Watch later"))
+        .any(|p| playlist_contains(p.id, video_id))
 }
 
 /// IDs of watched videos, for "Remove watched" in the queue. Reading the
 /// history table can take a moment, so callers do this off the UI thread.
 pub fn watched_ids() -> HashSet<String> {
+    let frac = settings_snapshot().watched_threshold_pct as f64 / 100.0;
     let conn = db().lock();
     let mut st = conn
-        .prepare("SELECT video_id FROM history WHERE duration > 0 AND progress >= duration * 0.9")
+        .prepare("SELECT video_id FROM history WHERE duration > 0 AND progress >= duration * ?1")
         .unwrap();
-    st.query_map([], |r| r.get::<_, String>(0)).unwrap().filter_map(Result::ok).collect()
+    st.query_map([frac], |r| r.get::<_, String>(0)).unwrap().filter_map(Result::ok).collect()
 }
 
 pub fn playback_position(video_id: &str) -> Option<(f64, f64)> {
@@ -1223,7 +1524,19 @@ pub fn resume_position(video_id: &str) -> Option<f64> {
         return None;
     }
     let (progress, duration) = playback_position(video_id)?;
-    (progress > 10.0 && (duration <= 0.0 || progress < duration - 15.0)).then_some(progress)
+    if !(progress > 10.0 && (duration <= 0.0 || progress < duration - 15.0)) {
+        return None;
+    }
+    let s = settings_snapshot();
+    let rewind = s.resume_rewind_seconds as f64;
+    if rewind <= 0.0 {
+        return Some(progress);
+    }
+    // Flow's `resume_rewind_seconds`: start a little before where you left off.
+    // The pause-length gate (`resume_rewind_min_pause_seconds`) is applied by
+    // the player through `resume_rewind_ok` when it resumes in-session; a
+    // fresh open has no pause length to measure, so it always rewinds here.
+    Some((progress - rewind).max(0.0))
 }
 
 pub fn history_merge_remote(
@@ -1885,6 +2198,64 @@ pub fn set_rating(video_id: &str, r: i8) {
         return;
     }
     kv_set(&format!("rating:{video_id}"), &r.to_string());
+}
+
+/// A private note the user wrote on a video (Flow's notes feature). Empty
+/// string means none; notes are device-local and never leave the machine.
+pub fn video_note(video_id: &str) -> String {
+    if crate::incognito::active() {
+        return String::new();
+    }
+    kv_get(&format!("note:{video_id}")).unwrap_or_default()
+}
+
+pub fn set_video_note(video_id: &str, text: &str) {
+    if crate::incognito::active() {
+        return;
+    }
+    let t = text.trim();
+    if t.is_empty() {
+        kv_set(&format!("note:{video_id}"), "");
+    } else {
+        kv_set(&format!("note:{video_id}"), t);
+    }
+}
+
+/// A private note on a channel page (Flow's `channel_notes_enabled`).
+pub fn channel_note(channel_id: &str) -> String {
+    if crate::incognito::active() {
+        return String::new();
+    }
+    kv_get(&format!("note-channel:{channel_id}")).unwrap_or_default()
+}
+
+pub fn set_channel_note(channel_id: &str, text: &str) {
+    if crate::incognito::active() {
+        return;
+    }
+    kv_set(&format!("note-channel:{channel_id}"), text.trim());
+}
+
+/// Best-effort paid-promotion detection for the watch page label (Flow's
+/// `paid_promotion_label`): YouTube marks these in the description/metadata
+/// the app already fetches, so this only looks at text it already has.
+pub fn looks_like_paid_promotion(title: &str, description: &str) -> bool {
+    let hay = format!("{title}\n{description}").to_lowercase();
+    hay.contains("#ad")
+        || hay.contains("#sponsored")
+        || hay.contains("paid promotion")
+        || hay.contains("paid partnership")
+        || hay.contains("paidpromot")
+}
+
+/// Channels the feed refresh could not get anything from, newest failure
+/// last. Drives `hide_unplayable_subscriptions` and the Subscriptions pill.
+pub fn set_unplayable_channels(ids: &[String]) {
+    let _ = save_setting_json("unplayable_channels", &ids.to_vec());
+}
+
+pub fn unplayable_channels() -> Vec<String> {
+    load_setting_json::<Vec<String>>("unplayable_channels").unwrap_or_default()
 }
 
 #[cfg(test)]

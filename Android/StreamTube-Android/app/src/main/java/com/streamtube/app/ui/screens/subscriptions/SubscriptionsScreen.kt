@@ -76,8 +76,8 @@ class SubscriptionsViewModel(private val c: AppContainer) : ViewModel() {
     val subscriptions = c.library.subscriptions.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val feed = c.feed.feed.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val progress = c.library.progress.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-    val filter = combine(c.settings.settings, c.library.blocked, c.library.history) { s, blocked, history ->
-        ContentFilter(s, blocked.map { it.url }.toSet(), history.map { it.videoId }.toSet())
+    val filter = combine(c.settings.settings, c.library.blocked, c.library.history, c.library.progress) { s, blocked, history, prog ->
+        ContentFilter(s, blocked.map { it.url }.toSet(), history.map { it.videoId }.toSet(), prog)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val grid = androidx.compose.foundation.lazy.grid.LazyGridState()
@@ -89,7 +89,8 @@ class SubscriptionsViewModel(private val c: AppContainer) : ViewModel() {
     fun refreshIfStale(subs: List<Subscription>) {
         if (refreshedOnce || subs.isEmpty()) return
         refreshedOnce = true
-        if (System.currentTimeMillis() - c.feed.lastRefresh > 30 * 60_000L) refresh()
+        val intervalMin = c.settings.current.subscriptionCheckIntervalMinutes
+        if (System.currentTimeMillis() - c.feed.lastRefresh > (if (intervalMin > 0) intervalMin else 30) * 60_000L) refresh()
     }
 
     fun refresh() {
@@ -133,7 +134,7 @@ fun SubscriptionsScreen() {
     HideOnScrollScaffold(header = {
         Column {
             MainTopBar()
-            val list = subs.orEmpty()
+            val list = subs.orEmpty().filter { !settings.hideUnplayableSubscriptions || it.channelUrl !in settings.unplayableChannels }
             if (list.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -163,7 +164,14 @@ fun SubscriptionsScreen() {
                 val all = feed.orEmpty()
                 val visible = remember(all, filter, chip) {
                     val dayAgo = System.currentTimeMillis() - 86_400_000L
-                    val base = filter?.apply(all, allowShorts = true)?.filterIsInstance<VideoItem>() ?: all
+                    val filtered0 = filter?.apply(all, allowShorts = true)?.filterIsInstance<VideoItem>() ?: all
+                    // Flow's subscription_show_*: feed-type filters for the All view.
+                    val base = filtered0.filter { v ->
+                        (v.isShort && settings.subscriptionShowShorts) ||
+                        (v.isLive && settings.subscriptionShowLive) ||
+                        (v.isUpcoming && settings.subscriptionShowUpcoming) ||
+                        (!v.isShort && !v.isLive && !v.isUpcoming && settings.subscriptionShowVideos)
+                    }
                     when (chip) {
                         1 -> base.filter { (it.uploadedAt ?: 0) >= dayAgo }
                         2 -> base.filter { !it.isShort && !it.isLive }

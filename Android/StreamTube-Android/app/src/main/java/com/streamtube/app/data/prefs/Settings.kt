@@ -119,6 +119,99 @@ data class AppSettings(
     val stableVolume: Boolean = false,
     /** seconds of silence trimmed from the audio edges, 0 = off (Flow's Skip silence) */
     val trimSilenceSec: Int = 0,
+    /** percent of a video that must play for it to count as watched (Flow's watched_threshold) */
+    val watchedThresholdPct: Int = 90,
+    /** imported (account) history entries count as watched (Flow) */
+    val countImportedAsWatched: Boolean = true,
+    /** finished videos leave Watch later (Flow) */
+    val removeWatchedFromWatchLater: Boolean = false,
+    /** subtitle/caption text weight (Flow's subtitle_bold) */
+    val captionBold: Boolean = true,
+    /** preferred audio language code, "" = original (Flow) */
+    val preferredAudioLanguage: String = "",
+    /** cap offered frame rates at 30 (Flow's limit_frame_rate_30) */
+    val limitFrameRate30: Boolean = false,
+    /** start videos paused (Flow's start_videos_paused) */
+    val startVideosPaused: Boolean = false,
+    /** opening a video enters fullscreen (Flow's open_videos_fullscreen) */
+    val openVideosFullscreen: Boolean = false,
+    /** muting pauses playback (Flow's pause_video_when_muted) */
+    val pauseWhenMuted: Boolean = false,
+    /** seconds rewound when resuming (Flow's resume_rewind_seconds) */
+    val resumeRewindSec: Int = 0,
+    /** minimum pause before a resume rewinds, seconds (Flow) */
+    val resumeRewindMinPauseSec: Int = 0,
+    /** Up next countdown before autoplay, seconds, 0 = default (Flow) */
+    val autoplayCountdownSec: Int = 0,
+    /** a queue/playlist advances automatically (Flow's queue_autoplay_enabled) */
+    val queueAutoplayEnabled: Boolean = true,
+    /** custom speed presets replace the built-in chips (Flow) */
+    val customSpeedsEnabled: Boolean = false,
+    /** comma-separated custom speed presets (Flow's custom_speed_presets) */
+    val customSpeedPresets: String = "",
+    /** continuous speed slider in the speed sheet (Flow's speed_slider_enabled) */
+    val speedSliderEnabled: Boolean = true,
+    /** hide watched Shorts in the Shorts feed (Flow's hide_watched_shorts) */
+    val hideWatchedShorts: Boolean = false,
+    /** muted previews in feeds (Flow's feed_autoplay) */
+    val feedAutoplay: Boolean = true,
+    /** focused search box on results (Flow's search_auto_keyboard) */
+    val searchAutoKeyboard: Boolean = false,
+    /** related videos column (Flow's show_related_videos; inverse of hideRelated) */
+    val showRelatedVideos: Boolean = true,
+    /** remember player brightness per video (Flow) */
+    val rememberBrightnessEnabled: Boolean = false,
+    /** premiere reminders (Flow's upcoming_video_reminders) */
+    val upcomingVideoReminders: Boolean = false,
+    /** notes ordering: "created" or "video" (Flow's notes_sort) */
+    val notesSort: String = "created",
+    /** private notes shown (Flow's notes) */
+    val notesEnabled: Boolean = false,
+    /** label paid promotions (Flow's paid_promotion_label) */
+    val paidPromotionLabel: Boolean = false,
+    /** ask about subtitle files per download (Flow) */
+    val downloadAskEveryTime: Boolean = false,
+    /** save a subtitle file with downloads (Flow's download_subtitle_file) */
+    val downloadSubtitleFile: Boolean = false,
+    /** fragment connections per download, 0 = 8 (Flow's download_threads) */
+    val downloadThreads: Int = 0,
+    /** downloads running at once, 0 = 3 (Flow's concurrent_downloads) */
+    val concurrentDownloads: Int = 0,
+    /** confirm before deleting a download (Flow's downloads_confirm_delete) */
+    val downloadsConfirmDelete: Boolean = false,
+    /** download a video when it is opened (Flow's auto_download_opened_videos) */
+    val autoDownloadOpenedVideos: Boolean = false,
+    /** download new subscription uploads automatically (Flow) */
+    val channelAutoDownloadEnabled: Boolean = false,
+    /** drop to a lower quality while the player is small (Flow) */
+    val lowerQualityWhenSmall: Boolean = false,
+    /** DeArrow badge on replaced thumbnails (Flow's dearrow_badge_enabled) */
+    val dearrowBadgeEnabled: Boolean = false,
+    /** DeArrow random frame fallback (Flow's dearrow_random_frame) */
+    val dearrowRandomFrame: Boolean = true,
+    /** start videos with SponsorBlock off (Flow's sb_start_off) */
+    val sbStartOff: Boolean = false,
+    /** show a submit-segment action (Flow's sb_submit_enabled) */
+    val sbSubmitEnabled: Boolean = false,
+    /** live chat panel (Flow's live_chat_enabled) */
+    val liveChatEnabled: Boolean = true,
+    /** update page at launch (Flow's update_page_on_launch) */
+    val updatePageOnLaunch: Boolean = false,
+    /** channel page opens on Videos (Flow's channel_opens_on_videos) */
+    val channelOpensOnVideos: Boolean = true,
+    /** watch-progress bars on cards (Flow's show_watch_progress) */
+    val showWatchProgress: Boolean = true,
+    /** channels whose feed never loads (Flow's hide_unplayable_subscriptions backing set) */
+    val unplayableChannels: Set<String> = emptySet(),
+    /** subscription feed-type filters for the All view (Flow's subscription_show_*) */
+    val subscriptionShowVideos: Boolean = true,
+    val subscriptionShowShorts: Boolean = true,
+    val subscriptionShowLive: Boolean = true,
+    val subscriptionShowUpcoming: Boolean = true,
+    /** hide channels whose feed never loads (Flow's hide_unplayable_subscriptions) */
+    val hideUnplayableSubscriptions: Boolean = false,
+    /** minutes between background subscription checks, 0 = on open (Flow) */
+    val subscriptionCheckIntervalMinutes: Int = 0,
     // Voice-over (internal TTS)
     val voiceOverLanguage: String = "ru",
     val voiceOverRate: Float = 1f,
@@ -227,6 +320,54 @@ object K {
     val captionDelayMs = intPreferencesKey("caption_delay_ms")
     val stableVolume = booleanPreferencesKey("stable_volume")
     val trimSilenceSec = intPreferencesKey("trim_silence_sec")
+    val watchedThresholdPct = intPreferencesKey("watched_threshold_pct")
+    val countImportedAsWatched = booleanPreferencesKey("count_imported_as_watched")
+    val removeWatchedFromWatchLater = booleanPreferencesKey("remove_watched_from_watch_later")
+    val captionBold = booleanPreferencesKey("caption_bold")
+    val preferredAudioLanguage = stringPreferencesKey("preferred_audio_language")
+    val limitFrameRate30 = booleanPreferencesKey("limit_frame_rate_30")
+    val startVideosPaused = booleanPreferencesKey("start_videos_paused")
+    val openVideosFullscreen = booleanPreferencesKey("open_videos_fullscreen")
+    val pauseWhenMuted = booleanPreferencesKey("pause_video_when_muted")
+    val resumeRewindSec = intPreferencesKey("resume_rewind_seconds")
+    val resumeRewindMinPauseSec = intPreferencesKey("resume_rewind_min_pause_seconds")
+    val autoplayCountdownSec = intPreferencesKey("autoplay_countdown_seconds")
+    val queueAutoplayEnabled = booleanPreferencesKey("queue_autoplay_enabled")
+    val customSpeedsEnabled = booleanPreferencesKey("custom_speeds_enabled")
+    val customSpeedPresets = stringPreferencesKey("custom_speed_presets")
+    val speedSliderEnabled = booleanPreferencesKey("speed_slider_enabled")
+    val hideWatchedShorts = booleanPreferencesKey("hide_watched_shorts")
+    val feedAutoplay = booleanPreferencesKey("feed_autoplay")
+    val searchAutoKeyboard = booleanPreferencesKey("search_auto_keyboard")
+    val showRelatedVideos = booleanPreferencesKey("show_related_videos")
+    val rememberBrightnessEnabled = booleanPreferencesKey("remember_brightness_enabled")
+    val upcomingVideoReminders = booleanPreferencesKey("upcoming_video_reminders")
+    val notesSort = stringPreferencesKey("notes_sort")
+    val notesEnabled = booleanPreferencesKey("notes_enabled")
+    val paidPromotionLabel = booleanPreferencesKey("paid_promotion_label")
+    val downloadAskEveryTime = booleanPreferencesKey("download_ask_every_time")
+    val downloadSubtitleFile = booleanPreferencesKey("download_subtitle_file")
+    val downloadThreads = intPreferencesKey("download_threads")
+    val concurrentDownloads = intPreferencesKey("concurrent_downloads")
+    val downloadsConfirmDelete = booleanPreferencesKey("downloads_confirm_delete")
+    val autoDownloadOpenedVideos = booleanPreferencesKey("auto_download_opened_videos")
+    val channelAutoDownloadEnabled = booleanPreferencesKey("channel_auto_download_enabled")
+    val lowerQualityWhenSmall = booleanPreferencesKey("lower_quality_when_small")
+    val dearrowBadgeEnabled = booleanPreferencesKey("dearrow_badge_enabled")
+    val dearrowRandomFrame = booleanPreferencesKey("dearrow_random_frame")
+    val sbStartOff = booleanPreferencesKey("sb_start_off")
+    val sbSubmitEnabled = booleanPreferencesKey("sb_submit_enabled")
+    val liveChatEnabled = booleanPreferencesKey("live_chat_enabled")
+    val updatePageOnLaunch = booleanPreferencesKey("update_page_on_launch")
+    val channelOpensOnVideos = booleanPreferencesKey("channel_opens_on_videos")
+    val subscriptionShowVideos = booleanPreferencesKey("subscription_show_videos")
+    val subscriptionShowShorts = booleanPreferencesKey("subscription_show_shorts")
+    val subscriptionShowLive = booleanPreferencesKey("subscription_show_live")
+    val subscriptionShowUpcoming = booleanPreferencesKey("subscription_show_upcoming")
+    val hideUnplayableSubscriptions = booleanPreferencesKey("hide_unplayable_subscriptions")
+    val subscriptionCheckIntervalMinutes = intPreferencesKey("subscription_check_interval_minutes")
+    val showWatchProgress = booleanPreferencesKey("show_watch_progress")
+    val unplayableChannels = stringSetPreferencesKey("unplayable_channels")
     val voiceOverLanguage = stringPreferencesKey("voiceover_language")
     val voiceOverRate = floatPreferencesKey("voiceover_rate")
     val voiceOverOriginalVolume = floatPreferencesKey("voiceover_original_volume")
@@ -338,6 +479,54 @@ fun Preferences.toSettings(): AppSettings {
         captionDelayMs = this[K.captionDelayMs] ?: d.captionDelayMs,
         stableVolume = this[K.stableVolume] ?: d.stableVolume,
         trimSilenceSec = this[K.trimSilenceSec] ?: d.trimSilenceSec,
+        watchedThresholdPct = (this[K.watchedThresholdPct] ?: d.watchedThresholdPct).coerceIn(1, 100),
+        countImportedAsWatched = this[K.countImportedAsWatched] ?: d.countImportedAsWatched,
+        removeWatchedFromWatchLater = this[K.removeWatchedFromWatchLater] ?: d.removeWatchedFromWatchLater,
+        captionBold = this[K.captionBold] ?: d.captionBold,
+        preferredAudioLanguage = this[K.preferredAudioLanguage] ?: d.preferredAudioLanguage,
+        limitFrameRate30 = this[K.limitFrameRate30] ?: d.limitFrameRate30,
+        startVideosPaused = this[K.startVideosPaused] ?: d.startVideosPaused,
+        openVideosFullscreen = this[K.openVideosFullscreen] ?: d.openVideosFullscreen,
+        pauseWhenMuted = this[K.pauseWhenMuted] ?: d.pauseWhenMuted,
+        resumeRewindSec = (this[K.resumeRewindSec] ?: d.resumeRewindSec).coerceIn(0, 60),
+        resumeRewindMinPauseSec = (this[K.resumeRewindMinPauseSec] ?: d.resumeRewindMinPauseSec).coerceIn(0, 600),
+        autoplayCountdownSec = (this[K.autoplayCountdownSec] ?: d.autoplayCountdownSec).coerceIn(0, 30),
+        queueAutoplayEnabled = this[K.queueAutoplayEnabled] ?: d.queueAutoplayEnabled,
+        customSpeedsEnabled = this[K.customSpeedsEnabled] ?: d.customSpeedsEnabled,
+        customSpeedPresets = this[K.customSpeedPresets] ?: d.customSpeedPresets,
+        speedSliderEnabled = this[K.speedSliderEnabled] ?: d.speedSliderEnabled,
+        hideWatchedShorts = this[K.hideWatchedShorts] ?: d.hideWatchedShorts,
+        feedAutoplay = this[K.feedAutoplay] ?: d.feedAutoplay,
+        searchAutoKeyboard = this[K.searchAutoKeyboard] ?: d.searchAutoKeyboard,
+        showRelatedVideos = this[K.showRelatedVideos] ?: d.showRelatedVideos,
+        rememberBrightnessEnabled = this[K.rememberBrightnessEnabled] ?: d.rememberBrightnessEnabled,
+        upcomingVideoReminders = this[K.upcomingVideoReminders] ?: d.upcomingVideoReminders,
+        notesSort = this[K.notesSort] ?: d.notesSort,
+        notesEnabled = this[K.notesEnabled] ?: d.notesEnabled,
+        paidPromotionLabel = this[K.paidPromotionLabel] ?: d.paidPromotionLabel,
+        downloadAskEveryTime = this[K.downloadAskEveryTime] ?: d.downloadAskEveryTime,
+        downloadSubtitleFile = this[K.downloadSubtitleFile] ?: d.downloadSubtitleFile,
+        downloadThreads = (this[K.downloadThreads] ?: d.downloadThreads).coerceIn(0, 16),
+        concurrentDownloads = (this[K.concurrentDownloads] ?: d.concurrentDownloads).coerceIn(0, 8),
+        downloadsConfirmDelete = this[K.downloadsConfirmDelete] ?: d.downloadsConfirmDelete,
+        autoDownloadOpenedVideos = this[K.autoDownloadOpenedVideos] ?: d.autoDownloadOpenedVideos,
+        channelAutoDownloadEnabled = this[K.channelAutoDownloadEnabled] ?: d.channelAutoDownloadEnabled,
+        lowerQualityWhenSmall = this[K.lowerQualityWhenSmall] ?: d.lowerQualityWhenSmall,
+        dearrowBadgeEnabled = this[K.dearrowBadgeEnabled] ?: d.dearrowBadgeEnabled,
+        dearrowRandomFrame = this[K.dearrowRandomFrame] ?: d.dearrowRandomFrame,
+        sbStartOff = this[K.sbStartOff] ?: d.sbStartOff,
+        sbSubmitEnabled = this[K.sbSubmitEnabled] ?: d.sbSubmitEnabled,
+        liveChatEnabled = this[K.liveChatEnabled] ?: d.liveChatEnabled,
+        updatePageOnLaunch = this[K.updatePageOnLaunch] ?: d.updatePageOnLaunch,
+        channelOpensOnVideos = this[K.channelOpensOnVideos] ?: d.channelOpensOnVideos,
+        subscriptionShowVideos = this[K.subscriptionShowVideos] ?: d.subscriptionShowVideos,
+        subscriptionShowShorts = this[K.subscriptionShowShorts] ?: d.subscriptionShowShorts,
+        subscriptionShowLive = this[K.subscriptionShowLive] ?: d.subscriptionShowLive,
+        subscriptionShowUpcoming = this[K.subscriptionShowUpcoming] ?: d.subscriptionShowUpcoming,
+        hideUnplayableSubscriptions = this[K.hideUnplayableSubscriptions] ?: d.hideUnplayableSubscriptions,
+        subscriptionCheckIntervalMinutes = (this[K.subscriptionCheckIntervalMinutes] ?: d.subscriptionCheckIntervalMinutes).coerceIn(0, 1440),
+        showWatchProgress = this[K.showWatchProgress] ?: d.showWatchProgress,
+        unplayableChannels = this[K.unplayableChannels] ?: d.unplayableChannels,
         voiceOverLanguage = this[K.voiceOverLanguage] ?: d.voiceOverLanguage,
         voiceOverRate = this[K.voiceOverRate] ?: d.voiceOverRate,
         voiceOverOriginalVolume = this[K.voiceOverOriginalVolume] ?: d.voiceOverOriginalVolume,

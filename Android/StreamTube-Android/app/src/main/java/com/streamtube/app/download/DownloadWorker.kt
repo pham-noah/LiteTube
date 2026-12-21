@@ -28,6 +28,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
@@ -47,6 +50,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val id = inputData.getLong(KEY_ID, -1)
         val quality = inputData.getInt(KEY_QUALITY, 720)
+        val withSubs = inputData.getBoolean(KEY_SUBS, false)
+        val threads = inputData.getInt(KEY_THREADS, 0).let { if (it <= 0) 8 else it.coerceIn(1, 16) }
+        val limit = inputData.getInt(KEY_LIMIT, 0).let { if (it <= 0) 3 else it }
+        // Flow's concurrent_downloads: wait until fewer than `limit` downloads are running.
+        while (true) {
+            val running = dao.all().first().count { it.status == DownloadEntity.RUNNING || it.status == DownloadEntity.MERGING }
+            if (running < limit) break
+            kotlinx.coroutines.delay(2000)
+            try { coroutineContext.ensureActive() } catch (e: CancellationException) { throw e }
+        }
         val entity = dao.get(id) ?: return Result.failure()
         ensureChannel()
         setForegroundSafely(entity, 0f)
@@ -64,7 +77,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             var doneBytes = 0L
             val files = parts.mapIndexed { i, s ->
                 val f = File(work, "part$i")
-                fetch(s, f) { got ->
+                fetch(s, f, threads) { got ->
                     val p = (doneBytes + got).toFloat() / total
                     updateProgress(entity, p * 0.97f, total)
                 }
@@ -80,6 +93,20 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
             val name = DownloadRepository.sanitize(details.title) + " [" + details.id + "].$ext"
             val (path, uri) = publish(merged, name, mime)
+            // Flow's download_subtitle_file: save the preferred caption track alongside.
+            if (withSubs && !audioFile) {
+                runCatching {
+                    val lang = container.settings.current.captionLanguage.ifBlank { "en" }
+                    val track = details.captions.firstOrNull { it.language == lang } ?: details.captions.firstOrNull()
+                    if (track != null) {
+                        val subName = name.substringBeforeLast('.') + " [" + track.language + "].vtt"
+                        val subFile = File(work, "subs.vtt")
+                        val req = Request.Builder().url(track.url).header("User-Agent", Http.BROWSER_UA).build()
+                        Http.mediaClient.newCall(req).execute().use { r -> if (r.isSuccessful) subFile.writeBytes(r.body.bytes()) }
+                        if (subFile.exists()) publish(subFile, subName, "text/vtt")
+                    }
+                }
+            }
             val label = when {
                 audioFile -> "Audio • ${audio?.bitrate?.div(1000) ?: 128} kbps"
                 muxed != null -> "${muxed.height}p"
@@ -122,8 +149,37 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             ?: h264.minByOrNull { q(it) }
     }
 
-    /** Fetches in 8 MiB ranges: YouTube throttles or cuts off long single requests. */
-    private suspend fun fetch(s: MediaStream, out: File, onProgress: suspend (Long) -> Unit) = withContext(Dispatchers.IO) {
+    /** Fetches in 8 MiB ranges (split across [threads] connections, Flow's download_threads): YouTube throttles long single requests. */
+    private suspend fun fetch(s: MediaStream, out: File, threads: Int = 1, onProgress: suspend (Long) -> Unit) = withContext(Dispatchers.IO) {
+        if (threads > 1 && s.contentLength > 16L * 1024 * 1024) {
+            val done = java.util.concurrent.atomic.AtomicLong(0)
+            val sliceLen = (s.contentLength + threads - 1) / threads
+            val channel = java.io.RandomAccessFile(out, "rw").channel
+            try {
+                val jobs = kotlinx.coroutines.coroutineScope { (0 until threads).map { t ->
+                    async {
+                        var pos = t * sliceLen
+                        val sliceEnd = minOf(pos + sliceLen, s.contentLength)
+                        while (pos < sliceEnd) {
+                            coroutineContext.ensureActive()
+                            val end = minOf(pos + 8L * 1024 * 1024, sliceEnd) - 1
+                            val req = Request.Builder().url(s.url).header("Range", "bytes=$pos-$end").header("User-Agent", Http.BROWSER_UA).build()
+                            Http.mediaClient.newCall(req).execute().use { r ->
+                                if (!r.isSuccessful && r.code != 416) throw IOException("Server answered HTTP ${r.code}")
+                                val bytes = r.body.bytes()
+                                val buf = java.nio.ByteBuffer.wrap(bytes)
+                                var written = 0L
+                                while (buf.hasRemaining()) { channel.write(buf, pos + written).also { written += it } }
+                                pos += bytes.size
+                                onProgress(done.addAndGet(bytes.size.toLong()))
+                            }
+                        }
+                    }
+                } }
+                jobs.awaitAll()
+            } finally { channel.close() }
+            return@withContext
+        }
         val chunk = 8L * 1024 * 1024
         var pos = 0L
         val length = s.contentLength
@@ -249,6 +305,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     companion object {
         const val KEY_ID = "id"
         const val KEY_QUALITY = "quality"
+        const val KEY_SUBS = "subs"
+        const val KEY_THREADS = "threads"
+        const val KEY_LIMIT = "limit"
         const val CHANNEL = "downloads"
     }
 }
