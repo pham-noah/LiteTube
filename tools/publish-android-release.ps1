@@ -1,7 +1,7 @@
 param(
   [string]$Version = "1.2.4",
   [string]$JarPath = "",
-  [string]$ApkPath = "F:\Repos\stream-tube\Android\StreamTube-Android\app\build\outputs\apk\release\app-release.apk",
+  [string]$ApkPath = "F:\Repos\litetube\Android\LiteTube-Android\app\build\outputs\apk\release\app-release.apk",
   [string]$Repo = "pham-noah/LiteTube"
 )
 $ErrorActionPreference = "Stop"
@@ -32,9 +32,9 @@ if (Test-Path $debugKs) {
 }
 
 # 2) stage the release asset
-$dist = "F:\Repos\stream-tube\dist\$Version"
+$dist = "F:\Repos\litetube\dist\$Version"
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-$staged = Join-Path $dist "StreamTube-Android-$Version.apk"
+$staged = Join-Path $dist "LiteTube-Android-$Version.apk"
 Copy-Item $ApkPath $staged -Force
 $hash = (Get-FileHash $staged -Algorithm SHA256).Hash.ToLower()
 $size = (Get-Item $staged).Length
@@ -42,7 +42,7 @@ Write-Host "Staged: $staged ($size bytes, sha256 $hash)"
 
 # 3) create or update the GitHub release for android-v$Version
 $tag = "android-v$Version"
-$notes = "F:\Repos\stream-tube\Android\RELEASE_NOTES.md"
+$notes = "F:\Repos\litetube\Android\RELEASE_NOTES.md"
 $existing = gh release view $tag -R $Repo --json tagName 2>$null
 if ($LASTEXITCODE -eq 0) {
   Write-Host "Release $tag exists; uploading/clobbering asset..."
@@ -55,6 +55,6 @@ if ($LASTEXITCODE -eq 0) {
 if ($LASTEXITCODE -ne 0) { throw "gh release step failed" }
 
 # 4) read it back and verify digest parity
-$remote = gh api "repos/$Repo/releases/tags/$tag" --jq '.assets[] | select(.name=="StreamTube-Android-' + $Version + '.apk") | "\(.name) \(.size) \(.digest)"' 2>&1 | Out-String
+$remote = gh api "repos/$Repo/releases/tags/$tag" --jq '.assets[] | select(.name=="LiteTube-Android-' + $Version + '.apk") | "\(.name) \(.size) \(.digest)"' 2>&1 | Out-String
 Write-Host "Remote asset: $($remote.Trim())"
 Write-Host "Done. Verify: gh release view $tag -R $Repo"

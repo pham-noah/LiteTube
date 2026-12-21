@@ -103,7 +103,7 @@ pub(crate) fn flush_watch_history(cx: &mut App) {
     // 200 ms for async quit handlers, so wait here with a bounded exit delay.
     if let Some(pending) = api::web::pending_reports() {
         if pending.recv_timeout(std::time::Duration::from_secs(2)).is_err() {
-            eprintln!("streamtube: YouTube watch reports did not finish before exit");
+            eprintln!("litetube: YouTube watch reports did not finish before exit");
         }
     }
 }
@@ -117,7 +117,7 @@ fn main() {
         std::env::set_var("NO_PROXY", "127.0.0.1,localhost,::1");
     }
     perf::init();
-    // one running app: a second launch (e.g. a clicked streamtube: link) hands over and
+    // one running app: a second launch (e.g. a clicked litetube: link) hands over and
     // exits before it opens the database the running one is using
     let arg = std::env::args().nth(1).unwrap_or_default();
     if !display::relaunched() && links::forward_to_running(&arg) {
@@ -152,8 +152,8 @@ fn main() {
             let (window_bounds, display_id) = saved_window_placement(cx);
             let opts = WindowOptions {
                 // Without this the Wayland/X11 window has no identity, so docks and
-                // taskbars can't match it to streamtube.desktop (StartupWMClass).
-                app_id: Some("streamtube".into()),
+                // taskbars can't match it to litetube.desktop (StartupWMClass).
+                app_id: Some("litetube".into()),
                 window_bounds: Some(window_bounds),
                 display_id,
                 titlebar: Some(TitlebarOptions {

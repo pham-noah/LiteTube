@@ -15,7 +15,7 @@ cargo build --release
 cargo test --release
 ```
 
-LiteTube is a fork of [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop). Features that belong upstream should be proposed there first; this repository carries the fork's own changes.
+LiteTube is its own project (it began as a fork of Stream Tube). This repository carries the fork's own changes.
 
 ## Making a change
 

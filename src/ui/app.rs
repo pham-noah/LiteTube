@@ -132,7 +132,7 @@ mod shortcut_tests {
     }
 }
 
-/// The page a YouTube (or `streamtube:`) link opens, if it's one we understand.
+/// The page a YouTube (or `litetube:`) link opens, if it's one we understand.
 pub fn route_from_link(arg: &str) -> Option<Route> {
     let arg = crate::links::normalize(arg);
     let search_arg = arg
@@ -187,7 +187,7 @@ mod link_tests {
 
     #[test]
     fn links_keep_time_and_playlist() {
-        let r = route_from_link("streamtube://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ%26t%3D1m30s%26list%3DPL123");
+        let r = route_from_link("litetube://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ%26t%3D1m30s%26list%3DPL123");
         assert!(matches!(r, Some(Route::Watch { ref id, playlist: Some(ref l), start: Some(s) }) if id == "dQw4w9WgXcQ" && l == "PL123" && s == 90.0), "{r:?}");
         let r = route_from_link("https://youtu.be/dQw4w9WgXcQ?t=42");
         assert!(matches!(r, Some(Route::Watch { start: Some(s), playlist: None, .. }) if s == 42.0), "{r:?}");
@@ -1151,7 +1151,7 @@ mod tab_playback_smoke {
     #[::core::prelude::v1::test]
     #[ignore = "starts native windows and plays public YouTube videos"]
     fn tabs_keep_playing_and_pip_stays_with_its_tab() {
-        assert!(std::env::var_os("STREAMTUBE_DATA_DIR").is_some(), "use a dedicated test profile");
+        assert!(std::env::var_os("LITETUBE_DATA_DIR").is_some(), "use a dedicated test profile");
         crate::store::init();
         crate::store::update_settings(|s| {
             s.independent_tab_playback = true;
@@ -1218,7 +1218,7 @@ mod watch_page_live {
 
     /// Opens the app off screen with a test profile, runs `body`, and returns its result.
     pub(super) fn run_app(size: Size<Pixels>, setup: impl FnOnce(&mut store::Settings), body: impl AsyncFnOnce(AnyWindowHandle, Entity<AppView>, &mut AsyncApp) -> anyhow::Result<()> + 'static) {
-        assert!(std::env::var_os("STREAMTUBE_DATA_DIR").is_some(), "use a dedicated test profile");
+        assert!(std::env::var_os("LITETUBE_DATA_DIR").is_some(), "use a dedicated test profile");
         crate::store::init();
         crate::store::update_settings(|s| {
             s.volume = 0.;
@@ -1480,7 +1480,7 @@ mod watch_page_live {
     #[::core::prelude::v1::test]
     #[ignore = "starts a native window and opens a public YouTube live stream"]
     fn live_chat_fits_beside_the_player_and_scrolls() {
-        let id = std::env::var("STREAMTUBE_TEST_LIVE").unwrap_or_else(|_| "jfKfPfyJRdk".into());
+        let id = std::env::var("LITETUBE_TEST_LIVE").unwrap_or_else(|_| "jfKfPfyJRdk".into());
         run_app(size(px(1400.), px(900.)), |s| s.theater_mode = false, async move |window, app, cx| {
             window.update(cx, |_, w, cx| app.update(cx, |app, cx| app.go(Route::Watch { id: id.clone(), playlist: None, start: None }, w, cx)))?;
             for _ in 0..200 {
@@ -5530,7 +5530,7 @@ impl Render for AppView {
             .image_cache(self.images.clone())
             .id("app-root")
             .track_focus(&self.focus)
-            .key_context("StreamTube")
+            .key_context("LiteTube")
             .size_full()
             .relative()
             .flex()

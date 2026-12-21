@@ -436,9 +436,9 @@ mod platform {
     use std::collections::HashMap;
     use zbus::zvariant::Value;
 
-    const DEFAULT_DESKTOP_ID: &str = "streamtube";
-    const APPIMAGE_DESKTOP_ID: &str = "io.github.avaneesh_inamdar.StreamTube";
-    const LAUNCHER_PATH: &str = "/com/canonical/unity/launcherentry/streamtube";
+    const DEFAULT_DESKTOP_ID: &str = "litetube";
+    const APPIMAGE_DESKTOP_ID: &str = "io.github.pham_noah.LiteTube";
+    const LAUNCHER_PATH: &str = "/com/canonical/unity/launcherentry/litetube";
     const LAUNCHER_IFACE: &str = "com.canonical.Unity.LauncherEntry";
 
     fn format_app_uri(desktop_id: &str) -> String {
@@ -700,30 +700,30 @@ mod tests {
     #[test]
     fn linux_app_uri_handles_flatpak_snap_appimage_and_native() {
         assert_eq!(
-            platform::resolve_app_uri(Some("io.github.avaneesh_inamdar.StreamTube"), None, None, false),
-            "application://io.github.avaneesh_inamdar.StreamTube.desktop"
+            platform::resolve_app_uri(Some("io.github.pham_noah.LiteTube"), None, None, false),
+            "application://io.github.pham_noah.LiteTube.desktop"
         );
-        let flatpak_info = "[Application]\nname=io.github.avaneesh_inamdar.StreamTube\nruntime=org.freedesktop.Platform/x86_64/24.08\n";
+        let flatpak_info = "[Application]\nname=io.github.pham_noah.LiteTube\nruntime=org.freedesktop.Platform/x86_64/24.08\n";
         assert_eq!(
             platform::resolve_app_uri(None, Some(flatpak_info), None, false),
-            "application://io.github.avaneesh_inamdar.StreamTube.desktop"
+            "application://io.github.pham_noah.LiteTube.desktop"
         );
         assert_eq!(
             platform::resolve_app_uri(
                 None,
                 None,
-                Some("/var/lib/snapd/desktop/applications/streamtube_streamtube.desktop"),
+                Some("/var/lib/snapd/desktop/applications/litetube_litetube.desktop"),
                 false
             ),
-            "application://streamtube_streamtube.desktop"
+            "application://litetube_litetube.desktop"
         );
         assert_eq!(
             platform::resolve_app_uri(None, None, None, true),
-            "application://io.github.avaneesh_inamdar.StreamTube.desktop"
+            "application://io.github.pham_noah.LiteTube.desktop"
         );
         assert_eq!(
             platform::resolve_app_uri(None, None, None, false),
-            "application://streamtube.desktop"
+            "application://litetube.desktop"
         );
     }
 }

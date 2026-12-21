@@ -1,0 +1,591 @@
+package com.litetube.app.data
+
+import com.litetube.app.data.account.AccountRepository
+import com.litetube.app.data.innertube.J
+import com.litetube.app.data.innertube.PlayerAssistant
+import com.litetube.app.data.innertube.PlayerDetails
+import com.litetube.app.data.innertube.PlayerResult
+import com.litetube.app.data.innertube.RawCaption
+import com.litetube.app.data.innertube.RawFormat
+import com.litetube.app.data.model.CaptionTrack
+import com.litetube.app.data.model.ChannelDetails
+import com.litetube.app.data.model.ChannelItem
+import com.litetube.app.data.model.ChannelTab
+import com.litetube.app.data.model.Chapter
+import com.litetube.app.data.model.Comment
+import com.litetube.app.data.model.ContentItem
+import com.litetube.app.data.model.MediaStream
+import com.litetube.app.data.model.PagedResult
+import com.litetube.app.data.model.PlaylistDetails
+import com.litetube.app.data.model.PlaylistItem
+import com.litetube.app.data.model.StoryboardSet
+import com.litetube.app.data.model.VideoDetails
+import com.litetube.app.data.model.VideoItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
+import org.schabi.newpipe.extractor.comments.CommentsInfo
+import org.schabi.newpipe.extractor.comments.CommentsInfoItem
+import org.schabi.newpipe.extractor.feed.FeedInfo
+import org.schabi.newpipe.extractor.kiosk.KioskInfo
+import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.DateWrapper
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.Description
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.extractor.stream.VideoStream
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeStreamLinkHandlerFactory
+import java.util.concurrent.ConcurrentHashMap
+
+/** Search filters offered in the search screen. */
+enum class SearchFilter(val label: String, val contentFilter: String) {
+    All("All", "all"),
+    Videos("Videos", "videos"),
+    Channels("Channels", "channels"),
+    Playlists("Playlists", "playlists"),
+    Music("Music", "music_songs"),
+}
+
+/** The YouTube feeds that can fill Home's chips. */
+enum class Kiosk(val label: String, val id: String) {
+    Gaming("Gaming", "trending_gaming"),
+    Podcasts("Podcasts", "trending_podcasts_episodes"),
+    Live("Live", "live"),
+    Music("Music", "trending_music"),
+    Movies("Movies & trailers", "trending_movies_and_shows"),
+}
+
+/**
+ * Everything the app reads from YouTube goes through here. NewPipeExtractor does the
+ * parsing; this class maps its objects to the app's immutable models.
+ */
+class YouTubeRepository(private val account: AccountRepository? = null) {
+    private val yt get() = ServiceList.YouTube
+    private val detailsCache = object : LinkedHashMap<String, Pair<Long, VideoDetails>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, VideoDetails>>?) = size > 40
+    }
+    private val channelAvatarCache = ConcurrentHashMap<String, String>()
+
+    fun setLocale(language: String, country: String) {
+        val loc = if (language.isBlank()) Localization.DEFAULT else Localization.fromLocalizationCode(language).orElse(Localization.DEFAULT)
+        NewPipe.setupLocalization(loc, if (country.isBlank()) ContentCountry.DEFAULT else ContentCountry(country))
+    }
+
+    suspend fun search(query: String, filter: SearchFilter): PagedResult<ContentItem> = io {
+        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter.contentFilter), "")
+        val info = SearchInfo.getInfo(yt, handler)
+        PagedResult(info.relatedItems.mapNotNull(::mapItem), info.nextPage)
+    }
+
+    suspend fun searchMore(query: String, filter: SearchFilter, page: Page): PagedResult<ContentItem> = io {
+        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter.contentFilter), "")
+        val more = SearchInfo.getMoreItems(yt, handler, page)
+        PagedResult(more.items.mapNotNull(::mapItem), more.nextPage)
+    }
+
+    suspend fun suggestions(query: String): List<String> = io {
+        if (query.isBlank()) emptyList() else yt.suggestionExtractor.suggestionList(query)
+    }
+
+    suspend fun kiosk(kiosk: Kiosk): PagedResult<ContentItem> = io {
+        val url = yt.kioskList.getListLinkHandlerFactoryByType(kiosk.id).fromId(kiosk.id).url
+        val info = KioskInfo.getInfo(yt, url)
+        PagedResult(info.relatedItems.mapNotNull(::mapItem), info.nextPage)
+    }
+
+    suspend fun kioskMore(kiosk: Kiosk, page: Page): PagedResult<ContentItem> = io {
+        val url = yt.kioskList.getListLinkHandlerFactoryByType(kiosk.id).fromId(kiosk.id).url
+        val more = KioskInfo.getMoreItems(yt, url, page)
+        PagedResult(more.items.mapNotNull(::mapItem), more.nextPage)
+    }
+
+    fun cachedDetails(id: String): VideoDetails? = synchronized(detailsCache) {
+        detailsCache[id]?.takeIf { System.currentTimeMillis() - it.first < 4 * 3600_000L }?.second
+    }
+
+    suspend fun video(id: String, forceRefresh: Boolean = false): VideoDetails {
+        if (!forceRefresh) cachedDetails(id)?.let { return it }
+        return try {
+            io {
+                val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
+                mapDetails(id, info)
+            }
+        } catch (e: Exception) {
+            // The bot wall: this address is flagged for anonymous playback. Ask as the
+            // signed-in account instead — what desktop does — before giving up.
+            if (!PlayerAssistant.isLoginRequired(e)) throw e
+            signedDetails(id) ?: throw e
+        }.also { d ->
+            synchronized(detailsCache) { detailsCache[id] = System.currentTimeMillis() to d }
+            d.channelAvatar?.let { channelAvatarCache[d.channelUrl] = it }
+        }
+    }
+
+    /**
+     * Playback as the account: the TV sign-in's token on the TV client first (the grant
+     * YouTube accepts for playback, anonymous TV included), then the browser session's
+     * cookies on WEB. Streams come from the signed response; captions are filled from the
+     * anonymous visionOS track list when the signed one cannot be read (WEB answers
+     * UNPLAYABLE without a PO token, TV needs a JS solve — see PlayerAssistant).
+     */
+    private suspend fun signedDetails(id: String): VideoDetails? {
+        val acc = account ?: return null
+        val attempts = ArrayList<suspend () -> PlayerResult>()
+        acc.tvAuth()?.let { auth -> attempts.add { PlayerAssistant.player(id, "TVHTML5", visitorData(id), auth) } }
+        acc.webAuth()?.let { auth -> attempts.add { PlayerAssistant.player(id, "WEB", visitorData(id), auth) } }
+        // Anonymous TV, then the clients NewPipe cannot use, covered by captions below.
+        attempts.add { PlayerAssistant.player(id, "TVHTML5", visitorData(id), null) }
+        attempts.add { PlayerAssistant.player(id, "ANDROID_VR", visitorData(id), null) }
+        attempts.add { PlayerAssistant.player(id, "VISIONOS", visitorData(id), null) }
+        for (call in attempts) {
+            val res = runCatching { call() }.getOrNull() ?: continue
+            val p = res.details ?: continue
+            val streams = mapSignedStreams(p)
+            if (streams == null) continue
+            val captions = if (p.captions.isNotEmpty()) p.captions.map { rawToTrack(it) } else anonymousCaptions(id)
+            return VideoDetails(
+                id = id,
+                title = p.title,
+                description = p.description,
+                descriptionIsHtml = false,
+                channelName = p.author,
+                channelUrl = if (p.channelId.isNotEmpty()) "https://www.youtube.com/channel/${p.channelId}" else "",
+                channelAvatar = null,
+                channelSubscribers = -1,
+                channelVerified = false,
+                viewCount = p.viewCount ?: -1,
+                likeCount = -1,
+                uploadedText = null,
+                uploadedAt = null,
+                durationSec = p.lengthSecs,
+                thumbnail = VideoItem.thumbnailFor(id),
+                isLive = p.isLive,
+                isShort = false,
+                hlsUrl = if (p.isLive) p.hlsUrl else streams.second,
+                dashUrl = null,
+                videoStreams = streams.first.videoStreams,
+                audioStreams = streams.first.audioStreams,
+                muxedStreams = streams.first.muxedStreams,
+                chapters = emptyList(),
+                captions = captions,
+                storyboards = emptyList(),
+                related = emptyList(),
+                tags = emptyList(),
+                category = null,
+                license = null,
+                ageLimit = 0,
+            )
+        }
+        return null
+    }
+
+    /** Formats usable without a JS signature solve: only plain-URL adaptive/muxed entries. */
+    private fun mapSignedStreams(p: PlayerDetails): Pair<MediaMaps, String?>? {
+        val toStream = { f: RawFormat ->
+            MediaStream(
+                url = f.url,
+                itag = f.itag,
+                mimeType = f.mime.ifBlank { "video/mp4" },
+                codec = f.codecs,
+                bitrate = f.bitrate,
+                width = f.width,
+                height = f.height,
+                fps = f.fps,
+                qualityLabel = f.quality.ifBlank { if (f.height > 0) "${f.height}p" else "" },
+                contentLength = f.contentLength ?: -1,
+                initStart = f.indexStart,
+                initEnd = f.indexEnd,
+                indexStart = f.initStart,
+                indexEnd = f.initEnd,
+                audioTrackId = f.audioTrackId,
+                audioTrackName = f.audioDisplayName,
+                isOriginalAudio = f.audioIsDefault,
+                language = captionLangOf(f.audioTrackId),
+            )
+        }
+        val video = p.video.filter { it.hasRanges }.map(toStream)
+        val audio = p.audio.filter { it.hasRanges }.map(toStream)
+        val muxed = p.muxed.filter { it.url.isNotBlank() }.map(toStream)
+        // A signed answer with adaptive formats but no ranges would play silently through
+        // the DASH path; keep it only when it also carries a manifest.
+        if (video.isEmpty() && audio.isEmpty() && muxed.isEmpty() && p.hlsUrl == null) return null
+        return MediaMaps(video, audio, muxed) to p.hlsUrl
+    }
+
+    private data class MediaMaps(
+        val videoStreams: List<MediaStream>,
+        val audioStreams: List<MediaStream>,
+        val muxedStreams: List<MediaStream>,
+    )
+
+    private fun captionLangOf(trackId: String?): String? = trackId?.split('.')?.firstOrNull()?.takeIf { it.length in 2..8 }
+
+    private val RawFormat.hasRanges: Boolean
+        get() = indexEnd > indexStart && indexStart > 0 && initEnd > 0
+
+    private fun rawToTrack(c: RawCaption) = CaptionTrack(
+        url = "${c.baseUrl}&fmt=vtt",
+        language = c.languageCode.ifBlank { "und" },
+        label = c.name.ifBlank { c.languageCode },
+        autoGenerated = c.isAuto,
+        mimeType = "text/vtt",
+    )
+
+    /** A fresh visitor id from the WEB client, cached for the session (desktop does the same). */
+    private var cachedVisitorData: String? = null
+    private suspend fun visitorData(@Suppress("UNUSED_PARAMETER") videoId: String): String? {
+        cachedVisitorData?.let { return it }
+        val vd = runCatching {
+            val r = com.litetube.app.data.innertube.InnerTube.callRaw("visitor_id") {
+                putJsonObject("context") {
+                    putJsonObject("client") {
+                        put("clientName", "WEB")
+                        put("clientVersion", com.litetube.app.data.innertube.InnerTube.WEB_VERSION)
+                    }
+                }
+            }
+            J.s(r, "/responseContext/visitorData")
+        }.getOrNull()
+        cachedVisitorData = vd
+        return vd
+    }
+
+    /** Caption tracks from the anonymous visionOS response (the one NewPipe reads). */
+    private suspend fun anonymousCaptions(id: String): List<CaptionTrack> {
+        val res = runCatching { PlayerAssistant.player(id, "VISIONOS", visitorData(id), null) }.getOrNull()
+        return res?.details?.captions?.map { rawToTrack(it) } ?: emptyList()
+    }
+
+    suspend fun comments(videoId: String): PagedResult<Comment> = io {
+        val info = CommentsInfo.getInfo(yt, "https://www.youtube.com/watch?v=$videoId")
+        if (info.isCommentsDisabled) throw CommentsDisabledException()
+        PagedResult(info.relatedItems.map(::mapComment), info.nextPage)
+    }
+
+    suspend fun commentsMore(videoId: String, page: Page): PagedResult<Comment> = io {
+        val more = CommentsInfo.getMoreItems(yt, "https://www.youtube.com/watch?v=$videoId", page)
+        PagedResult(more.items.map(::mapComment), more.nextPage)
+    }
+
+    suspend fun channel(url: String): ChannelDetails = io {
+        val info = ChannelInfo.getInfo(yt, url)
+        val tabs = info.tabs.mapNotNull { h ->
+            val name = when (h.contentFilters.firstOrNull()) {
+                ChannelTabs.VIDEOS -> "Videos"
+                ChannelTabs.SHORTS -> "Shorts"
+                ChannelTabs.LIVESTREAMS -> "Live"
+                ChannelTabs.PLAYLISTS -> "Playlists"
+                ChannelTabs.PODCASTS -> "Podcasts"
+                ChannelTabs.COURSES -> "Courses"
+                ChannelTabs.ALBUMS -> "Albums"
+                ChannelTabs.TRACKS -> "Tracks"
+                else -> null
+            }
+            name?.let { ChannelTab(it, h) }
+        }
+        val avatar = best(info.avatars, 176)
+        avatar?.let { channelAvatarCache[info.url] = it }
+        ChannelDetails(
+            url = info.url, id = info.id, name = info.name, avatar = avatar,
+            banner = best(info.banners, 1280), subscribers = info.subscriberCount,
+            description = info.description.orEmpty(), verified = info.isVerified,
+            handle = null, tabs = tabs,
+        )
+    }
+
+    suspend fun channelTab(handler: ListLinkHandler): PagedResult<ContentItem> = io {
+        val info = ChannelTabInfo.getInfo(yt, handler)
+        PagedResult(info.relatedItems.mapNotNull(::mapItem), info.nextPage)
+    }
+
+    suspend fun channelTabMore(handler: ListLinkHandler, page: Page): PagedResult<ContentItem> = io {
+        val more = ChannelTabInfo.getMoreItems(yt, handler, page)
+        PagedResult(more.items.mapNotNull(::mapItem), more.nextPage)
+    }
+
+    /** Latest uploads of a channel from its RSS feed: one light request per channel. */
+    suspend fun channelFeed(channelUrl: String): List<VideoItem> = io {
+        val info = FeedInfo.getInfo(yt, channelUrl)
+        info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull(::mapStream)
+    }
+
+    fun knownAvatar(channelUrl: String): String? = channelAvatarCache[channelUrl]
+
+    private val avatarGate = kotlinx.coroutines.sync.Semaphore(4)
+    private val avatarMisses = ConcurrentHashMap<String, Long>()
+    private val avatarLoads = ConcurrentHashMap<String, kotlinx.coroutines.Deferred<String?>>()
+
+    /**
+     * The avatar of a channel whose videos arrived without one (popular lists, the TV feed,
+     * collaborations): from the cache, else read once from the channel's page.
+     */
+    suspend fun channelAvatar(channelUrl: String): String? {
+        if (channelUrl.isBlank()) return null
+        channelAvatarCache[channelUrl]?.let { return it }
+        if ((avatarMisses[channelUrl] ?: 0L) > System.currentTimeMillis() - 10 * 60_000L) return null
+        val load = avatarLoads.getOrPut(channelUrl) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
+                avatarGate.withPermit {
+                    runCatching { com.litetube.app.data.innertube.YouTubeWeb.channelAvatar(channelUrl) }.getOrNull()
+                }.also { a ->
+                    if (a != null) channelAvatarCache[channelUrl] = a else avatarMisses[channelUrl] = System.currentTimeMillis()
+                    avatarLoads.remove(channelUrl)
+                }
+            }
+        }
+        return load.await()
+    }
+
+    suspend fun playlist(url: String): PlaylistDetails = io {
+        val info = PlaylistInfo.getInfo(yt, url)
+        PlaylistDetails(
+            url = info.url, id = info.id, name = info.name,
+            uploader = info.uploaderName.orEmpty(), uploaderUrl = info.uploaderUrl,
+            uploaderAvatar = best(info.uploaderAvatars, 88),
+            thumbnail = best(info.thumbnails, 720) ?: info.relatedItems.firstOrNull()?.let { best(it.thumbnails, 720) },
+            count = info.streamCount, description = info.description?.content.orEmpty(),
+            items = info.relatedItems.mapNotNull(::mapStream), nextPage = info.nextPage,
+        )
+    }
+
+    suspend fun playlistMore(url: String, page: Page): PagedResult<VideoItem> = io {
+        val more = PlaylistInfo.getMoreItems(yt, url, page)
+        PagedResult(more.items.mapNotNull(::mapStream), more.nextPage)
+    }
+
+    suspend fun resolveLink(text: String): ResolvedLink? = io {
+        val t = text.trim()
+        if (!t.startsWith("http") && !t.contains("youtu")) return@io null
+        val url = if (t.startsWith("http")) t else "https://$t"
+        if (isWatchLaterUrl(url)) return@io ResolvedLink.Playlist(url)
+        runCatching {
+            when (yt.getLinkTypeByUrl(url)) {
+                org.schabi.newpipe.extractor.StreamingService.LinkType.STREAM ->
+                    ResolvedLink.Video(YoutubeStreamLinkHandlerFactory.getInstance().getId(url), timestampOf(url))
+                org.schabi.newpipe.extractor.StreamingService.LinkType.CHANNEL -> ResolvedLink.Channel(url)
+                org.schabi.newpipe.extractor.StreamingService.LinkType.PLAYLIST -> ResolvedLink.Playlist(url)
+                else -> null
+            }
+        }.getOrNull()
+    }
+
+    private fun timestampOf(url: String): Long {
+        val t = Regex("[?&#]t=([0-9hms]+)").find(url)?.groupValues?.get(1) ?: return 0
+        t.toLongOrNull()?.let { return it }
+        var total = 0L
+        Regex("(\\d+)([hms])").findAll(t).forEach {
+            val v = it.groupValues[1].toLong()
+            total += when (it.groupValues[2]) { "h" -> v * 3600; "m" -> v * 60; else -> v }
+        }
+        return total
+    }
+
+    // ---------------------------------------------------------------- mapping
+
+    private fun mapDetails(id: String, info: StreamInfo): VideoDetails {
+        val live = info.streamType == StreamType.LIVE_STREAM || info.streamType == StreamType.AUDIO_LIVE_STREAM
+        val desc: Description = info.description ?: Description.EMPTY_DESCRIPTION
+        return VideoDetails(
+            id = id,
+            title = info.name,
+            description = desc.content,
+            descriptionIsHtml = desc.type == Description.Type.HTML,
+            channelName = info.uploaderName.orEmpty(),
+            channelUrl = info.uploaderUrl.orEmpty(),
+            channelAvatar = best(info.uploaderAvatars, 176),
+            channelSubscribers = info.uploaderSubscriberCount,
+            channelVerified = info.isUploaderVerified,
+            viewCount = info.viewCount,
+            likeCount = info.likeCount,
+            uploadedText = info.textualUploadDate,
+            uploadedAt = epoch(info.uploadDate),
+            durationSec = info.duration,
+            thumbnail = best(info.thumbnails, 1280) ?: VideoItem.thumbnailFor(id),
+            isLive = live,
+            isShort = info.isShortFormContent,
+            hlsUrl = info.hlsUrl?.takeIf { it.isNotBlank() },
+            dashUrl = info.dashMpdUrl?.takeIf { it.isNotBlank() },
+            videoStreams = info.videoOnlyStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.mapNotNull(::mapVideoStream),
+            audioStreams = info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.mapNotNull(::mapAudioStream),
+            muxedStreams = info.videoStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }.mapNotNull(::mapVideoStream),
+            chapters = info.streamSegments.map { Chapter(it.title, it.startTimeSeconds.toLong(), it.previewUrl) },
+            captions = info.subtitles.mapNotNull { s ->
+                val url = s.content ?: return@mapNotNull null
+                // YouTube serves auto-generated (ASR) tracks as TTML only since 2025 —
+                // VTT exists for manually uploaded tracks. The voice-over parses either;
+                // on-screen captions need WebVTT, so a TTML track is rewritten to &fmt=vtt
+                // (the base URL already has &fmt= stripped by the extractor).
+                val mime = when (s.format?.suffix) {
+                    "vtt" -> "text/vtt"
+                    "ttml" -> "text/vtt"
+                    else -> return@mapNotNull null
+                }
+                val vtt = url.replace(Regex("&fmt=[^&]*"), "") + "&fmt=vtt"
+                CaptionTrack(vtt, s.languageTag ?: "und", s.displayLanguageName ?: s.languageTag ?: "Unknown", s.isAutoGenerated, mime)
+            }.distinctBy { it.language + it.autoGenerated },
+            storyboards = info.previewFrames.map {
+                StoryboardSet(it.urls, it.frameWidth, it.frameHeight, it.totalCount, it.durationPerFrame, it.framesPerPageX, it.framesPerPageY)
+            },
+            related = info.relatedItems.mapNotNull(::mapItem),
+            tags = info.tags.orEmpty(),
+            category = info.category?.takeIf { it.isNotBlank() },
+            license = info.licence?.takeIf { it.isNotBlank() },
+            ageLimit = info.ageLimit,
+        )
+    }
+
+    private fun mapVideoStream(s: VideoStream): MediaStream? {
+        val url = s.content ?: return null
+        val itag = s.itagItem
+        return MediaStream(
+            url = url,
+            itag = s.itag,
+            mimeType = s.format?.mimeType ?: "video/mp4",
+            codec = s.codec ?: "",
+            bitrate = itag?.bitrate ?: s.bitrate,
+            width = s.width,
+            height = s.height,
+            fps = s.fps,
+            qualityLabel = s.getResolution() ?: "${s.height}p",
+            contentLength = itag?.contentLength ?: -1,
+            initStart = s.initStart, initEnd = s.initEnd, indexStart = s.indexStart, indexEnd = s.indexEnd,
+        )
+    }
+
+    private fun mapAudioStream(s: AudioStream): MediaStream? {
+        val url = s.content ?: return null
+        val itag = s.itagItem
+        return MediaStream(
+            url = url,
+            itag = s.itag,
+            mimeType = s.format?.mimeType ?: "audio/mp4",
+            codec = s.codec ?: "",
+            bitrate = itag?.bitrate ?: (s.averageBitrate * 1000),
+            contentLength = itag?.contentLength ?: -1,
+            initStart = s.initStart, initEnd = s.initEnd, indexStart = s.indexStart, indexEnd = s.indexEnd,
+            audioSampleRate = itag?.sampleRate ?: 48000,
+            audioChannels = itag?.audioChannels?.takeIf { it > 0 } ?: 2,
+            audioTrackId = s.audioTrackId,
+            audioTrackName = s.audioTrackName,
+            isOriginalAudio = s.audioTrackType == null || s.audioTrackType == org.schabi.newpipe.extractor.stream.AudioTrackType.ORIGINAL,
+            isDescriptiveAudio = s.audioTrackType == org.schabi.newpipe.extractor.stream.AudioTrackType.DESCRIPTIVE,
+            language = s.audioLocale?.toLanguageTag(),
+        )
+    }
+
+    private fun mapComment(c: CommentsInfoItem) = Comment(
+        id = c.commentId ?: c.url.orEmpty(),
+        author = c.uploaderName.orEmpty(),
+        authorUrl = c.uploaderUrl.orEmpty(),
+        authorAvatar = best(c.uploaderAvatars, 88),
+        text = c.commentText.content,
+        isHtml = c.commentText.type == Description.Type.HTML,
+        publishedText = c.textualUploadDate.orEmpty(),
+        likeCount = c.likeCount,
+        likeText = c.textualLikeCount,
+        replyCount = c.replyCount.coerceAtLeast(0),
+        replies = c.replies,
+        pinned = c.isPinned,
+        hearted = c.isHeartedByUploader,
+        isChannelOwner = c.isChannelOwner,
+        verified = c.isUploaderVerified,
+        edited = c.isEdited,
+    )
+
+    fun mapItem(item: InfoItem): ContentItem? = when (item) {
+        is StreamInfoItem -> mapStream(item)
+        is ChannelInfoItem -> ChannelItem(
+            url = item.url,
+            id = item.url.substringAfterLast('/'),
+            name = item.name,
+            avatar = best(item.thumbnails, 176),
+            subscribers = item.subscriberCount,
+            videoCount = item.streamCount,
+            description = item.description,
+            verified = item.isVerified,
+        )
+        is PlaylistInfoItem -> PlaylistItem(
+            url = item.url,
+            id = item.url.substringAfter("list=", item.url).substringBefore('&'),
+            name = item.name,
+            thumbnail = best(item.thumbnails, 720),
+            uploader = item.uploaderName.orEmpty(),
+            count = item.streamCount,
+            isMix = item.url.contains("list=RD"),
+        )
+        else -> null
+    }
+
+    fun mapStream(item: StreamInfoItem): VideoItem? {
+        val id = runCatching { YoutubeStreamLinkHandlerFactory.getInstance().getId(item.url) }.getOrNull() ?: return null
+        val live = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM
+        val uploadedAt = epoch(item.uploadDate)
+        return VideoItem(
+            id = id,
+            title = item.name,
+            channelName = item.uploaderName.orEmpty(),
+            channelUrl = item.uploaderUrl.orEmpty(),
+            channelAvatar = best(item.uploaderAvatars, 88) ?: item.uploaderUrl?.let { channelAvatarCache[it] },
+            thumbnail = best(item.thumbnails, 720) ?: VideoItem.thumbnailFor(id),
+            durationSec = item.duration.coerceAtLeast(0),
+            viewCount = item.viewCount,
+            uploadedText = item.textualUploadDate,
+            uploadedAt = uploadedAt,
+            isLive = live,
+            isUpcoming = uploadedAt != null && uploadedAt > System.currentTimeMillis() + 60_000,
+            isShort = item.isShortFormContent || item.url.contains("/shorts/"),
+            verified = item.isUploaderVerified,
+        )
+    }
+
+    private fun epoch(d: DateWrapper?): Long? = runCatching { d?.instant?.toEpochMilli() }.getOrNull()
+
+    private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
+
+    companion object {
+        internal fun isWatchLaterUrl(url: String): Boolean {
+            val link = url.toHttpUrlOrNull() ?: return false
+            return (link.host == "youtube.com" || link.host.endsWith(".youtube.com")) &&
+                link.encodedPath == "/playlist" && link.queryParameter("list") == "WL"
+        }
+
+        /** Picks the smallest image at least [target] px wide, or the largest one. */
+        fun best(images: List<Image>?, target: Int): String? {
+            if (images.isNullOrEmpty()) return null
+            val known = images.filter { it.width > 0 }
+            val pick = known.filter { it.width >= target }.minByOrNull { it.width }
+                ?: known.maxByOrNull { it.width }
+                ?: images.last()
+            return pick.url.let { if (it.startsWith("//")) "https:$it" else it }
+        }
+    }
+}
+
+class CommentsDisabledException : Exception("Comments are turned off")
+
+sealed interface ResolvedLink {
+    data class Video(val id: String, val startSec: Long) : ResolvedLink
+    data class Channel(val url: String) : ResolvedLink
+    data class Playlist(val url: String) : ResolvedLink
+}

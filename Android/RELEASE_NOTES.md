@@ -1,6 +1,6 @@
 **LiteTube for Android 1.2.5 brings the channel switcher to your phone — act as any of your brand channels without signing in again — together with the Flow settings suite, subscription groups, and a reorganized gesture settings page.**
 
-Download **StreamTube-Android-1.2.5.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
+Download **LiteTube-Android-1.2.5.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
 
 ### New
 - **Channel switcher.** In *Account*, your Google session now lists every channel it can act as — your own channel plus your brand accounts. Tap one and the app acts as that channel, no second sign-in. Desktop parity, same rules.
@@ -13,4 +13,4 @@ Download **StreamTube-Android-1.2.5.apk** below and open it to install (Android 
 ### Fixes
 - The settings pages are reorganized into labelled groups instead of one long list, and controls that do nothing on this platform are no longer shown as if they worked — caption delay, stable volume and trim silence are desktop-only (Media3 has no APIs for them), and the README says so plainly.
 
-Contributors: the Flow settings port follows the Flow client's preference model; thanks to the Stream Tube upstream contributors whose ports ride along.
+Contributors: the Flow settings port follows the Flow client's preference model; thanks to the upstream contributors whose ports ride along.

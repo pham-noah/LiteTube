@@ -1400,7 +1400,7 @@ fn make_private(dir: &std::path::Path) {
 fn make_private(_dir: &std::path::Path) {}
 
 /// The "Data" folder next to the executable, when a `portable.txt` sits beside it.
-/// (The release zip's `streamtube.portable` only tells the updater how the app
+/// (The release zip's `litetube.portable` only tells the updater how the app
 /// was installed; it doesn't move the profile.)
 #[cfg_attr(test, allow(dead_code))]
 pub fn portable_data_dir() -> Option<PathBuf> {
@@ -1413,7 +1413,7 @@ pub fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         // a separate profile (portable use, clean test runs)
-        if let Some(d) = std::env::var_os("STREAMTUBE_DATA_DIR").filter(|d| !d.is_empty()) {
+        if let Some(d) = std::env::var_os("LITETUBE_DATA_DIR").or_else(|| std::env::var_os("STREAMTUBE_DATA_DIR")).filter(|d| !d.is_empty()) {
             let d = PathBuf::from(d);
             let _ = std::fs::create_dir_all(&d);
             make_private(&d);
@@ -1422,7 +1422,7 @@ pub fn data_dir() -> PathBuf {
         // tests never touch the real profile
         #[cfg(test)]
         {
-            let d = std::env::temp_dir().join(format!("streamtube-test-{}", std::process::id()));
+            let d = std::env::temp_dir().join(format!("litetube-test-{}", std::process::id()));
             let _ = std::fs::create_dir_all(&d);
             return d;
         }
@@ -1447,7 +1447,7 @@ fn system_data_dir() -> PathBuf {
     let d = base.join("LiteTube");
     // carry over data from the app's previous names: rename the old folder in
     // place when the new one is absent; otherwise leave a copy in place and
-    // let the existing merge below (streamtube.db) pick what it can.
+    // let the existing merge below (litetube.db) pick what it can.
     if !d.exists() {
         for old_name in ["StreamTube", "Ferrotube"] {
             let old = base.join(old_name);
@@ -1462,13 +1462,20 @@ fn system_data_dir() -> PathBuf {
     // A -wal/-shm left without its database belongs to some other copy of it;
     // SQLite would replay it onto whatever database is put there next and
     // damage it, so drop it before anything opens the database.
-    if !d.join("streamtube.db").exists() {
-        let _ = std::fs::remove_file(d.join("streamtube.db-wal"));
-        let _ = std::fs::remove_file(d.join("streamtube.db-shm"));
+    if !d.join("litetube.db").exists() {
+        let _ = std::fs::remove_file(d.join("litetube.db-wal"));
+        let _ = std::fs::remove_file(d.join("litetube.db-shm"));
     }
-    if !d.join("streamtube.db").exists() && d.join("ferrotube.db").exists() {
-        for ext in ["", "-wal", "-shm"] {
-            let _ = std::fs::rename(d.join(format!("ferrotube.db{ext}")), d.join(format!("streamtube.db{ext}")));
+    // LiteTube still reads a database left under the old names:
+    // streamtube.db (Stream Tube era), then ferrotube.db (before that).
+    if !d.join("litetube.db").exists() {
+        for legacy in ["streamtube.db", "ferrotube.db"] {
+            if d.join(legacy).exists() {
+                for ext in ["", "-wal", "-shm"] {
+                    let _ = std::fs::rename(d.join(format!("{legacy}{ext}")), d.join(format!("litetube.db{ext}")));
+                }
+                break;
+            }
         }
     }
     d
@@ -1498,14 +1505,14 @@ fn open_checked(path: &std::path::Path) -> Connection {
     // Another copy of the app has the database open: moving the file away under it
     // would split its writes from ours. Repair at the next start instead.
     if crate::links::other_instance_running() {
-        eprintln!("streamtube: the database failed its check; it is repaired when no other copy is running");
+        eprintln!("litetube: the database failed its check; it is repaired when no other copy is running");
         return conn;
     }
-    eprintln!("streamtube: the database failed its check, rebuilding it");
+    eprintln!("litetube: the database failed its check, rebuilding it");
     let fresh = path.with_extension("db.rebuild");
     let _ = std::fs::remove_file(&fresh);
     if let Err(e) = rebuild_into(&conn, &fresh) {
-        eprintln!("streamtube: couldn't rebuild the database: {e}");
+        eprintln!("litetube: couldn't rebuild the database: {e}");
         let _ = std::fs::remove_file(&fresh);
         return conn;
     }
@@ -1514,7 +1521,7 @@ fn open_checked(path: &std::path::Path) -> Connection {
     let damaged = path.with_extension(format!("db.damaged-{stamp}"));
     let side = |base: &std::path::Path, ext: &str| PathBuf::from(format!("{}{ext}", base.display()));
     let reopen = |why: &str| {
-        eprintln!("streamtube: {why}; keeping the database as it is");
+        eprintln!("litetube: {why}; keeping the database as it is");
         Connection::open(path).expect("open db")
     };
     if std::fs::rename(path, &damaged).is_err() {
@@ -1612,7 +1619,7 @@ fn rebuild_into(old: &Connection, fresh: &std::path::Path) -> Result<()> {
 pub(crate) fn db() -> &'static Mutex<Connection> {
     static DB: OnceLock<Mutex<Connection>> = OnceLock::new();
     DB.get_or_init(|| {
-        let conn = open_checked(&data_dir().join("streamtube.db"));
+        let conn = open_checked(&data_dir().join("litetube.db"));
         // WAL mode is crash-safe with synchronous=NORMAL and avoids an fsync
         // on every 5-second playback progress save.
         conn.execute_batch(&format!("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; {TABLES}"))
@@ -1833,7 +1840,7 @@ pub fn history_add(v: &VideoItem) {
         Ok(())
     })();
     if let Err(error) = result {
-        eprintln!("streamtube: could not save watch history: {error}");
+        eprintln!("litetube: could not save watch history: {error}");
     }
 }
 
@@ -1850,7 +1857,7 @@ pub fn history_fill_details(v: &VideoItem) {
         "UPDATE history SET json=?2 WHERE video_id=?1 AND json_extract(json, '$.title') = ''",
         params![v.id, j],
     ) {
-        eprintln!("streamtube: could not update watch history: {error}");
+        eprintln!("litetube: could not update watch history: {error}");
     }
     history_changed();
 }
@@ -1892,7 +1899,7 @@ pub fn history_progress(video_id: &str, progress: f64, duration: f64) {
     }
     let result = write_local_progress(&mut db().lock(), video_id, progress, duration, chrono::Utc::now().timestamp_millis());
     if let Err(error) = result {
-        eprintln!("streamtube: could not save playback position: {error}");
+        eprintln!("litetube: could not save playback position: {error}");
     }
 }
 
@@ -2244,7 +2251,7 @@ fn merge_remote_history(
 
 pub fn history_remove(video_id: &str) {
     if let Err(error) = try_history_remove(video_id) {
-        eprintln!("streamtube: could not remove watch history: {error}");
+        eprintln!("litetube: could not remove watch history: {error}");
     }
 }
 
@@ -2278,7 +2285,7 @@ pub fn history_clear() {
         Ok(())
     })();
     if let Err(error) = result {
-        eprintln!("streamtube: could not clear watch history: {error}");
+        eprintln!("litetube: could not clear watch history: {error}");
     }
 }
 
@@ -2981,7 +2988,7 @@ mod settings_tests {
         let dir = std::env::temp_dir().join(format!("st-rebuild-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("streamtube.db");
+        let path = dir.join("litetube.db");
         {
             let c = Connection::open(&path).unwrap();
             c.execute_batch(TABLES).unwrap();
@@ -3028,9 +3035,9 @@ mod settings_tests {
         let live = dir.join("live");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&live).unwrap();
-        let path = dir.join("streamtube.db");
+        let path = dir.join("litetube.db");
         {
-            let c = Connection::open(live.join("streamtube.db")).unwrap();
+            let c = Connection::open(live.join("litetube.db")).unwrap();
             c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
             c.execute_batch(TABLES).unwrap();
             c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").unwrap();
@@ -3043,7 +3050,7 @@ mod settings_tests {
             }
             // copy the files as they are on disk while the connection still has them open
             for ext in ["", "-wal"] {
-                std::fs::copy(live.join(format!("streamtube.db{ext}")), dir.join(format!("streamtube.db{ext}"))).unwrap();
+                std::fs::copy(live.join(format!("litetube.db{ext}")), dir.join(format!("litetube.db{ext}"))).unwrap();
             }
         }
         {
@@ -3052,7 +3059,7 @@ mod settings_tests {
             f.seek(SeekFrom::Start(4096 * 6)).unwrap();
             f.write_all(&[0xAB; 64]).unwrap();
         }
-        assert!(dir.join("streamtube.db-wal").exists());
+        assert!(dir.join("litetube.db-wal").exists());
         let c = open_checked(&path);
         let ok: String = c.query_row("PRAGMA integrity_check", [], |r| r.get(0)).unwrap();
         assert_eq!(ok, "ok");
@@ -3135,7 +3142,7 @@ pub fn sync_autostart() {
             // drop the value under the previous name so it does not linger
             if matches!(on, false) {
                 let _ = std::process::Command::new("reg")
-                    .args(["delete", KEY, "/v", "Stream Tube", "/f"])
+                    .args(["delete", KEY, "/v", "LiteTube", "/f"])
                     .creation_flags(0x0800_0000)
                     .output();
             }

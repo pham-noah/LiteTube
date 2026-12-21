@@ -235,7 +235,7 @@ mod tests {
         assert!(video_route("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=15").is_some());
         assert!(video_route("https://youtu.be/dQw4w9WgXcQ").is_some());
         assert!(video_route("https://youtube.com.example.org/watch?v=dQw4w9WgXcQ").is_none());
-        assert!(video_route("streamtube://open?url=https://youtu.be/dQw4w9WgXcQ").is_none());
+        assert!(video_route("litetube://open?url=https://youtu.be/dQw4w9WgXcQ").is_none());
         assert!(video_route("https://www.youtube.com/playlist?list=PLExample").is_none());
     }
 }

@@ -1,5 +1,5 @@
 [package]
-name = "streamtube"
+name = "litetube"
 version = "1.0.9"
 edition = "2024"
 description = "A YouTube desktop client in Rust + GPUI with SponsorBlock, DeArrow, RYD, local subscriptions & more"

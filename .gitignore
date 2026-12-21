@@ -17,7 +17,7 @@ Thumbs.db
 /third_party/vulkan/
 
 # Android build outputs and signing keys (stored in GitHub Secrets for CI)
-Android/StreamTube-Android/.gradle/
-Android/StreamTube-Android/**/build/
-Android/StreamTube-Android/local.properties
-Android/StreamTube-Android/keystore/
+Android/LiteTube-Android/.gradle/
+Android/LiteTube-Android/**/build/
+Android/LiteTube-Android/local.properties
+Android/LiteTube-Android/keystore/

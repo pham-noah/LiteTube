@@ -23,7 +23,7 @@
 
 ## What LiteTube adds
 
-LiteTube is a fork of [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop).
+LiteTube began as a fork of Stream Tube; this is now our own project.
 The upstream app is the foundation — a single native app whose UI is drawn on the GPU with
 [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) and whose video goes
 through libmpv, so it starts fast and scrolls smoothly even with big feeds. LiteTube keeps
@@ -137,8 +137,8 @@ rather than stacked as patches.
 - yt-dlp and FFmpeg can be fetched from inside the app, on Windows and Linux (*Settings → Downloads*), with a progress bar, so nothing has to be installed by hand
 
 **Open from the browser**
-- The [LiteTube userscript](userscript/stream-tube.user.js) adds an *Open in LiteTube* button to youtube.com (or press Alt+S). The video continues in the app from where you were. Install it with Tampermonkey or Violentmonkey; it can also send the link to a running LiteTube
-- `streamtube://open?url=<YouTube link>` links open the app, which is set up when you install it (or the first time the portable build runs)
+- The [LiteTube userscript](userscript/litetube.user.js) adds an *Open in LiteTube* button to youtube.com (or press Alt+S). The video continues in the app from where you were. Install it with Tampermonkey or Violentmonkey; it can also send the link to a running LiteTube
+- `litetube://open?url=<YouTube link>` links open the app, which is set up when you install it (or the first time the portable build runs)
 
 **Network**
 - A proxy setting (HTTP or SOCKS) that covers browsing, playback, thumbnails, downloads and sign-in
@@ -187,22 +187,22 @@ rather than stacked as patches.
 Get the latest build from the [Releases page](https://github.com/pham-noah/LiteTube/releases).
 If something doesn't work, please [open an issue](https://github.com/pham-noah/LiteTube/issues).
 
-**Android 8.0 or newer**: download `StreamTube-Android-1.2.5.apk` from the
+**Android 8.0 or newer**: download `LiteTube-Android-1.2.5.apk` from the
 [latest Android release](https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.5)
 and open it on your phone (allow installing from your browser or file manager when asked).
 The app updates itself after that. See [LiteTube for Android](#litetube-for-android).
 
-**Windows 10/11 (64-bit)**: run `StreamTube-1.0.9-setup.exe`. It installs for
+**Windows 10/11 (64-bit)**: run `LiteTube-1.0.9-setup.exe`. It installs for
 your user only, so no administrator prompt, and the app updates itself when a new
 release comes out (*Settings → About*).
 To run it without installing, choose *Extract All* on
-`StreamTube-1.0.9-windows-x64.zip`, then open `streamtube.exe` in the extracted
+`LiteTube-1.0.9-windows-x64.zip`, then open `litetube.exe` in the extracted
 folder with `libmpv-2.dll` beside it. It doesn't need the Visual C++ runtime.
 After you extract a build with portable update support, use *Settings → About*
 for future updates. LiteTube replaces the app files in that folder and
 restarts with the same settings and history.
 To keep settings, history and subscriptions in that folder too (for a USB drive,
-or moving between computers), put an empty `portable.txt` next to `streamtube.exe`:
+or moving between computers), put an empty `portable.txt` next to `litetube.exe`:
 everything is then stored in a `Data` folder beside the app instead of `%APPDATA%`.
 Older PCs whose graphics driver has no Vulkan support (for example Intel HD 4000)
 work too: the app carries its own Vulkan loader for libmpv and uses it only when
@@ -211,24 +211,24 @@ Windows doesn't have one.
 **Debian, Ubuntu, Mint**: install the `.deb`. This also installs libmpv:
 
 ```sh
-sudo apt install ./streamtube_1.0.9_amd64.deb
+sudo apt install ./litetube_1.0.9_amd64.deb
 ```
 
 **Fedora, openSUSE**: install the `.rpm`:
 
 ```sh
-sudo dnf install ./streamtube-1.0.9.x86_64.rpm
+sudo dnf install ./litetube-1.0.9.x86_64.rpm
 ```
 
 **Any Linux (x86_64), nothing to install**: download the AppImage, make it executable
 and run it. libmpv is inside, so video plays without installing anything else:
 
 ```sh
-chmod +x StreamTube-1.0.9-x86_64.AppImage
-./StreamTube-1.0.9-x86_64.AppImage
+chmod +x LiteTube-1.0.9-x86_64.AppImage
+./LiteTube-1.0.9-x86_64.AppImage
 ```
 
-**Other Linux (x86_64), installed for your user**: unpack `StreamTube-1.0.9-linux-x86_64.tar.gz` and run
+**Other Linux (x86_64), installed for your user**: unpack `LiteTube-1.0.9-linux-x86_64.tar.gz` and run
 `./install.sh`. It puts the app in `~/.local/bin` and adds a menu entry.
 Video plays through libmpv, so install it if you don't have it:
 
@@ -239,8 +239,8 @@ sudo pacman -S mpv            # Arch
 ```
 
 **macOS (Apple Silicon), unofficial.** Releases may include a
-`StreamTube-<version>-macos-arm64-UNOFFICIAL.zip`. It is built from the
-[`community/macos-apple-silicon`](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/tree/community/macos-apple-silicon)
+`LiteTube-<version>-macos-arm64-UNOFFICIAL.zip`. It is built from the
+[`community/macos-apple-silicon`](https://github.com/pham-noah/LiteTube/tree/community/macos-apple-silicon)
 branch, contributed by [William Wessex](https://github.com/wwessex). I don't have a
 Mac, so keeping that branch up to date and packaging it is done with the help of AI.
 It is **not tested on a real Mac by the maintainer** and isn't supported: use it at
@@ -260,7 +260,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify StreamTube-1.0.9-setup.exe --repo pham-noah/LiteTube
+gh attestation verify LiteTube-1.0.9-setup.exe --repo pham-noah/LiteTube
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -268,7 +268,7 @@ the installer's SHA-256 before running it.
 
 ## LiteTube for Android
 
-The `Android/StreamTube-Android/` directory contains the native Android app (version `1.2.5`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**.
+The `Android/LiteTube-Android/` directory contains the native Android app (version `1.2.5`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**.
 
 <p align="center">
   <img src="docs/screenshots/android.png" alt="LiteTube Android — Watch Player" width="260" />
@@ -319,13 +319,13 @@ cd LiteTube
 cargo build --release
 ```
 
-The executable ends up at `target\release\streamtube.exe`. To run it somewhere
+The executable ends up at `target\release\litetube.exe`. To run it somewhere
 else, copy `libmpv-2.dll` next to it.
 
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.9 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.9 installer\litetube.iss
 ```
 
 It lands in `dist\`. On Linux, install the packages listed in
@@ -333,16 +333,16 @@ It lands in `dist\`. On Linux, install the packages listed in
 
 ## Where things are stored
 
-History and subscriptions go in `%APPDATA%\LiteTube\streamtube.db` on
-Windows and `~/.local/share/LiteTube/streamtube.db` on Linux. Settings (content
+History and subscriptions go in `%APPDATA%\LiteTube\litetube.db` on
+Windows and `~/.local/share/LiteTube/litetube.db` on Linux. Settings (content
 filters, SponsorBlock choices and everything else) are kept in `settings.json` in the
 same folder, so they survive updates and signing out. If you used the app back when
 it was called Stream Tube (or Ferrotube before that), the old folder is renamed to
 LiteTube on first launch — nothing to migrate by hand. If the database is ever
 damaged, it is rebuilt from what can still be read at the next start, and the
-damaged file is kept beside it. Set `STREAMTUBE_DATA_DIR` to keep everything
-somewhere else. On Windows, a `portable.txt` next to `streamtube.exe` keeps it all
-in a `Data` folder beside the app instead (`STREAMTUBE_DATA_DIR` wins if both are set).
+damaged file is kept beside it. Set `LITETUBE_DATA_DIR` to keep everything
+somewhere else. On Windows, a `portable.txt` next to `litetube.exe` keeps it all
+in a `Data` folder beside the app instead (`LITETUBE_DATA_DIR` wins if both are set).
 
 ## Project layout
 
@@ -356,7 +356,7 @@ src/
   import.rs  Takeout / NewPipe / FreeTube / OPML import
   store.rs   SQLite storage
 Android/
-  StreamTube-Android/   Kotlin + Compose Android app (package com.streamtube.app)
+  LiteTube-Android/   Kotlin + Compose Android app (package com.litetube.app)
 ```
 
 ## Known issues
@@ -375,7 +375,7 @@ what makes a PR easy to merge, and what won't be accepted.
 
 ## Credits
 
-Stream Tube leans on a lot of other people's work:
+LiteTube leans on a lot of other people's work:
 [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp),
 [SponsorBlock](https://sponsor.ajay.app), [DeArrow](https://dearrow.ajay.app),
 [Return YouTube Dislike](https://returnyoutubedislike.com),
@@ -383,7 +383,7 @@ Stream Tube leans on a lot of other people's work:
 [Archive Team](https://wiki.archiveteam.org/index.php/YouTube/Annotations).
 
 Thanks also to everyone who has sent fixes and features; each release's notes name
-who did what, and the full list is on the [contributors page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/graphs/contributors) (this codebase began as Stream Tube; LiteTube is a fork of it).
+who did what, and the full list is on the [contributors page](https://github.com/pham-noah/LiteTube/graphs/contributors) (this codebase began as Stream Tube; LiteTube is a fork of it).
 
 It's an independent project and isn't affiliated with or endorsed by YouTube or Google.
 

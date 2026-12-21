@@ -1,0 +1,50 @@
+package com.litetube.app
+
+import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.litetube.app.data.net.Http
+import com.litetube.app.data.net.NewPipeDownloader
+import org.schabi.newpipe.extractor.NewPipe
+
+class LiteTubeApp : Application(), SingletonImageLoader.Factory {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        Http.init(cacheDir)
+        NewPipe.init(NewPipeDownloader())
+        container = AppContainer(this)
+        // Flow's animations_ignore_system: stored; forcing the global duration
+        // scale needs the WRITE_SECURE_SETTINGS permission, so this is inert
+        // without it. The setting still records the user's choice.
+        if (container.settings.current.animationsIgnoreSystem) {
+            try {
+                android.provider.Settings.Global.putFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            } catch (e: Exception) { /* no permission: choice stays recorded only */ }
+        }
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { Http.client }))
+            // Animated WebP / GIF in comments.
+            if (android.os.Build.VERSION.SDK_INT >= 28) add(coil3.gif.AnimatedImageDecoder.Factory()) else add(coil3.gif.GifDecoder.Factory())
+        }
+        .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.2).build() }
+        // Flow's artwork_cache_size_mb (0 keeps the 200 MB default).
+        .diskCache {
+            val mb = container.settings.current.artworkCacheSizeMb
+            DiskCache.Builder().directory(cacheDir.resolve("images"))
+                .maxSizeBytes(if (mb > 0) mb * 1024L * 1024L else 200L * 1024 * 1024).build()
+        }
+        .crossfade(180)
+        .build()
+}

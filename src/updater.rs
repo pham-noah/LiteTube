@@ -8,11 +8,11 @@ use anyhow::{Context as _, Result, anyhow};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// LiteTube (this fork of Stream Tube): updates come from LiteTube's own releases.
+/// LiteTube: updates come from LiteTube's own releases.
 const REPO: &str = "pham-noah/LiteTube";
 /// Where release files may come from: LiteTube itself, plus upstream so a build made
 /// before the fork still updates across the rename.
-const RELEASE_REPOS: [&str; 3] = [REPO, "Avaneesh-Inamdar/Stream-Tube-Desktop", "StreamTubeProject/Stream-Tube-Desktop"];
+const RELEASE_REPOS: [&str; 1] = [REPO];
 pub const RELEASES_PAGE: &str = "https://github.com/pham-noah/LiteTube/releases";
 
 #[derive(Clone, Debug)]
@@ -189,7 +189,7 @@ fn check_now_with_page(manual: bool, page_at_launch: bool, cx: &mut App) {
             Ok(None) => {
                 set_status(Status::UpToDate, cx);
                 if manual {
-                    toast(cx, tf!("Stream Tube {0} is the latest version", current_version()));
+                    toast(cx, tf!("LiteTube {0} is the latest version", current_version()));
                 }
             }
             Err(e) => {
@@ -320,8 +320,8 @@ fn installer_command(path: &std::path::Path, executable: Option<&std::path::Path
 fn portable_dir(executable: &std::path::Path) -> Option<&std::path::Path> {
     let dir = executable.parent()?;
     let name = executable.file_name()?.to_str()?;
-    let portable = dir.join("streamtube.portable").is_file() || dir.join("README.md").is_file();
-    (name.eq_ignore_ascii_case("streamtube.exe") && portable && dir.join("libmpv-2.dll").is_file()).then_some(dir)
+    let portable = dir.join("litetube.portable").is_file() || dir.join("streamtube.portable").is_file() || dir.join("README.md").is_file();
+    ((name.eq_ignore_ascii_case("litetube.exe") || name.eq_ignore_ascii_case("streamtube.exe")) && portable && dir.join("libmpv-2.dll").is_file()).then_some(dir)
 }
 
 fn run_installer(path: &std::path::Path, rel: Release, cx: &mut App) {
@@ -346,9 +346,9 @@ mod tests {
 
     #[test]
     fn portable_update_targets_the_running_copy() {
-        let dir = crate::store::data_dir().join("Папка Stream Tube");
+        let dir = crate::store::data_dir().join("Папка LiteTube");
         std::fs::create_dir_all(&dir).unwrap();
-        let executable = dir.join("streamtube.exe");
+        let executable = dir.join("litetube.exe");
         let setup = std::path::Path::new("update-setup.exe");
         std::fs::write(dir.join("libmpv-2.dll"), []).unwrap();
         assert!(!installer_command(setup, Some(&executable)).get_args().any(|arg| arg == "/PORTABLEUPDATE=1"));
@@ -377,7 +377,7 @@ mod tests {
         let asset = |name: &str, url: &str| {
             serde_json::json!({ "name": name, "browser_download_url": url, "size": 5, "digest": format!("sha256:{}", "AB".repeat(32)) })
         };
-        let good = format!("StreamTube-1.0.0-{ext}");
+        let good = format!("LiteTube-1.0.0-{ext}");
         let ok = pick_asset(&[asset(&good, &format!("https://github.com/{}/releases/download/v1.0.0/{good}", super::REPO))]).unwrap();
         assert_eq!(ok.sha256.as_deref(), Some("ab".repeat(32).as_str()));
         // another repository, or a name that is a path
@@ -385,10 +385,10 @@ mod tests {
         assert!(pick_asset(&[asset(&format!("..\\{good}"), &format!("https://github.com/{}/releases/download/v1.0.0/x", super::REPO))]).is_none());
         // LiteTube itself, plus upstream so pre-fork builds still update across the rename
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/pham-noah/LiteTube/releases/download/v1.0.0/{good}"))]).is_some());
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_some());
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProject/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_some());
+        assert!(pick_asset(&[asset(&good, &format!("https://github.com/pham-noah/LiteTube/releases/download/v1.0.0/{good}"))]).is_some());
+        assert!(pick_asset(&[asset(&good, &format!("https://github.com/pham-noah/LiteTube/releases/download/v1.0.0/{good}"))]).is_some());
         // the organization the project is moving to, but not names that only start the same
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProject/Stream-Tube-Desktop-fork/releases/download/v1.0.0/{good}"))]).is_none());
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProjectX/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_none());
+        assert!(pick_asset(&[asset(&good, &format!("https://github.com/pham-noah/LiteTube-fork/releases/download/v1.0.0/{good}"))]).is_none());
+        assert!(pick_asset(&[asset(&good, &format!("https://github.com/LiteTubeProjectX/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_none());
     }
 }

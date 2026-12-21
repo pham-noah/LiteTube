@@ -54,10 +54,10 @@ jobs:
 
       - name: Run Android unit tests
         if: steps.changes.outputs.tools_only != 'true'
-        working-directory: Android/StreamTube-Android
+        working-directory: Android/LiteTube-Android
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest --tests "com.streamtube.app.AppUpdaterTest" --tests "com.streamtube.app.LibraryDbTest" --tests "com.streamtube.app.LogicTest" --tests "com.streamtube.app.NewFeaturesTest" --tests "com.streamtube.app.ScreensTest" --tests "com.streamtube.app.AccountSyncTest" --tests "com.streamtube.app.LiveChatTest" --tests "com.streamtube.app.EndScreenTest" --tests "com.streamtube.app.LocaleParseTest" --tests "com.streamtube.app.RotationExitTest" --no-daemon
+          ./gradlew testDebugUnitTest --tests "com.litetube.app.AppUpdaterTest" --tests "com.litetube.app.LibraryDbTest" --tests "com.litetube.app.LogicTest" --tests "com.litetube.app.NewFeaturesTest" --tests "com.litetube.app.ScreensTest" --tests "com.litetube.app.AccountSyncTest" --tests "com.litetube.app.LiveChatTest" --tests "com.litetube.app.EndScreenTest" --tests "com.litetube.app.LocaleParseTest" --tests "com.litetube.app.RotationExitTest" --no-daemon
 
       - name: Decode release keystore
         if: github.event_name != 'pull_request'
@@ -71,7 +71,7 @@ jobs:
 
       - name: Build signed release APK
         if: github.event_name != 'pull_request'
-        working-directory: Android/StreamTube-Android
+        working-directory: Android/LiteTube-Android
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -81,18 +81,18 @@ jobs:
           version=$(grep -m1 'versionName' app/build.gradle.kts | cut -d'"' -f2)
           mkdir -p ../../dist
           apk=$(find app/build/outputs/apk/release -name "*.apk" | head -n1)
-          cp "$apk" "../../dist/StreamTube-Android-${version}.apk"
+          cp "$apk" "../../dist/LiteTube-Android-${version}.apk"
           ls -lh "../../dist/"
 
       - name: Verify APK signature
         if: github.event_name != 'pull_request'
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
-          "$apksigner" verify --verbose dist/StreamTube-Android-*.apk
+          "$apksigner" verify --verbose dist/LiteTube-Android-*.apk
 
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
-          name: streamtube-android
-          path: dist/StreamTube-Android-*.apk
+          name: litetube-android
+          path: dist/LiteTube-Android-*.apk
           if-no-files-found: error
