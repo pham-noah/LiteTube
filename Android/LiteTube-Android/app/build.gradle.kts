@@ -37,8 +37,8 @@ android {
         applicationId = "com.litetube.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.2.5"
+        versionCode = 10
+        versionName = "1.2.6"
         vectorDrawables { useSupportLibrary = true }
     }
 

@@ -187,16 +187,16 @@ rather than stacked as patches.
 Get the latest build from the [Releases page](https://github.com/pham-noah/LiteTube/releases).
 If something doesn't work, please [open an issue](https://github.com/pham-noah/LiteTube/issues).
 
-**Android 8.0 or newer**: download `LiteTube-Android-1.2.5.apk` from the
-[latest Android release](https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.5)
+**Android 8.0 or newer**: download `LiteTube-Android-1.2.6.apk` from the
+[latest Android release](https://github.com/pham-noah/LiteTube/releases/tag/android-v1.2.6)
 and open it on your phone (allow installing from your browser or file manager when asked).
 The app updates itself after that. See [LiteTube for Android](#litetube-for-android).
 
-**Windows 10/11 (64-bit)**: run `LiteTube-1.0.9-setup.exe`. It installs for
+**Windows 10/11 (64-bit)**: run `LiteTube-1.0.10-setup.exe`. It installs for
 your user only, so no administrator prompt, and the app updates itself when a new
 release comes out (*Settings → About*).
 To run it without installing, choose *Extract All* on
-`LiteTube-1.0.9-windows-x64.zip`, then open `litetube.exe` in the extracted
+`LiteTube-1.0.10-windows-x64.zip`, then open `litetube.exe` in the extracted
 folder with `libmpv-2.dll` beside it. It doesn't need the Visual C++ runtime.
 After you extract a build with portable update support, use *Settings → About*
 for future updates. LiteTube replaces the app files in that folder and
@@ -211,24 +211,24 @@ Windows doesn't have one.
 **Debian, Ubuntu, Mint**: install the `.deb`. This also installs libmpv:
 
 ```sh
-sudo apt install ./litetube_1.0.9_amd64.deb
+sudo apt install ./litetube_1.0.10_amd64.deb
 ```
 
 **Fedora, openSUSE**: install the `.rpm`:
 
 ```sh
-sudo dnf install ./litetube-1.0.9.x86_64.rpm
+sudo dnf install ./litetube-1.0.10.x86_64.rpm
 ```
 
 **Any Linux (x86_64), nothing to install**: download the AppImage, make it executable
 and run it. libmpv is inside, so video plays without installing anything else:
 
 ```sh
-chmod +x LiteTube-1.0.9-x86_64.AppImage
-./LiteTube-1.0.9-x86_64.AppImage
+chmod +x LiteTube-1.0.10-x86_64.AppImage
+./LiteTube-1.0.10-x86_64.AppImage
 ```
 
-**Other Linux (x86_64), installed for your user**: unpack `LiteTube-1.0.9-linux-x86_64.tar.gz` and run
+**Other Linux (x86_64), installed for your user**: unpack `LiteTube-1.0.10-linux-x86_64.tar.gz` and run
 `./install.sh`. It puts the app in `~/.local/bin` and adds a menu entry.
 Video plays through libmpv, so install it if you don't have it:
 
@@ -260,7 +260,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify LiteTube-1.0.9-setup.exe --repo pham-noah/LiteTube
+gh attestation verify LiteTube-1.0.10-setup.exe --repo pham-noah/LiteTube
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -268,7 +268,7 @@ the installer's SHA-256 before running it.
 
 ## LiteTube for Android
 
-The `Android/LiteTube-Android/` directory contains the native Android app (version `1.2.5`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**.
+The `Android/LiteTube-Android/` directory contains the native Android app (version `1.2.6`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**.
 
 <p align="center">
   <img src="docs/screenshots/android.png" alt="LiteTube Android — Watch Player" width="260" />
@@ -325,7 +325,7 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.9 installer\litetube.iss
+ISCC.exe /DAppVersion=1.0.10 installer\litetube.iss
 ```
 
 It lands in `dist\`. On Linux, install the packages listed in
