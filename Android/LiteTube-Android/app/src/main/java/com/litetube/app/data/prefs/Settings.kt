@@ -369,6 +369,8 @@ data class AppSettings(
     // Network
     // Updates
 ) {
+    // Body property (not a ctor param): AppSettings is near the JVM 255-arg limit.
+    var overlayVoiceOverEnabled: Boolean = false
     // Tier 2 overflow: body properties (the JVM caps constructor params at 255).
     /** Flow's deep_flow start stamp (ms); 0 = not started. Expiry is computed from it. */
     var deepFlowStartedAtMs: Long = 0L
@@ -713,6 +715,7 @@ val musicVolumeSwipe = booleanPreferencesKey("music_volume_swipe")
     val overlayAutoplayEnabled = booleanPreferencesKey("overlay_autoplay_enabled")
     val overlaySleeptimerEnabled = booleanPreferencesKey("overlay_sleeptimer_enabled")
     val overlaySpeedIndicatorEnabled = booleanPreferencesKey("overlay_speed_indicator_enabled")
+    val overlayVoiceOverEnabled = booleanPreferencesKey("overlay_voiceover_enabled")
     val miniPlayerScale = floatPreferencesKey("mini_player_scale")
     val miniPlayerShowNextPrevControls = booleanPreferencesKey("mini_player_show_next_prev_controls")
     val miniPlayerShowSkipControls = booleanPreferencesKey("mini_player_show_skip_controls")
@@ -1163,6 +1166,7 @@ musicVolumeSwipe = this[K.musicVolumeSwipe] ?: d.musicVolumeSwipe,
         proxyPort = prefs[K.proxyPort] ?: d.proxyPort
         checkUpdates = prefs[K.checkUpdates] ?: d.checkUpdates
         deleteApkAfterInstall = prefs[K.deleteApkAfterInstall] ?: d.deleteApkAfterInstall
+        overlayVoiceOverEnabled = prefs[K.overlayVoiceOverEnabled] ?: d.overlayVoiceOverEnabled
     }
 }
 

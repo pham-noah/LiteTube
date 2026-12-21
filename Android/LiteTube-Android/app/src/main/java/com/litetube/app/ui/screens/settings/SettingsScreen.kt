@@ -504,6 +504,7 @@ private fun playerItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Toggle("Audio-only button", "Show the audio-only toggle in the player", "No audio-only button", s.overlayAudioOnlyEnabled) { e.set(K.overlayAudioOnlyEnabled, it) },
         PrefItem.Toggle("Fullscreen actions row", "Show like, save and more actions in fullscreen", "No fullscreen actions", s.overlayFullscreenActionsEnabled) { e.set(K.overlayFullscreenActionsEnabled, it) },
         PrefItem.Toggle("Cast button", "Reserved for when casting is supported", "Hidden", s.overlayCastEnabled) { e.set(K.overlayCastEnabled, it) },
+        PrefItem.Toggle("Voice-over button", "Show the voice-over dub button on the player", "Hidden", s.overlayVoiceOverEnabled) { e.set(K.overlayVoiceOverEnabled, it) },
         PrefItem.Group(e.context.getString(R.string.settings_group_background_pip)),
         PrefItem.Toggle("Background play", "Keeps playing with the screen off or in other apps", "Pauses when you leave the app", s.backgroundPlay) { e.set(K.backgroundPlay, it) },
         PrefItem.Toggle("Picture-in-picture", "Leaving the app during playback opens a small window", "Leaving the app doesn't open a window", s.autoPip) { e.set(K.autoPip, it) },
@@ -581,7 +582,7 @@ private fun captionItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listO
 private fun voiceOverItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listOf(
     PrefItem.Custom("Note", "") {
         Text(
-            "Turn on from the player's voice-over button. Speech is synthesized on the device from the video's own captions; a TTS voice for the target language must be installed.",
+            "Turn it on from Settings → Player → Player buttons for the player's voice-over button. Speech is synthesized on the device from the video's own captions; a TTS voice for the target language must be installed.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     },

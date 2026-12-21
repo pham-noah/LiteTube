@@ -357,7 +357,7 @@ fun PlayerControls(
                                 manager.seekBy(if (side == SeekSide.Back) -stepMs else stepMs)
                                 seekAmount += latestStep; seekTick++
                             }
-                            quick && pendingTap?.isActive == true -> {
+                            quick && (pendingTap?.isActive == true || !latestSettings.waitForDoubleTap) -> {
                                 pendingTap?.cancel()
                                 if (side != null) {
                                     manager.seekBy(if (side == SeekSide.Back) -stepMs else stepMs)
@@ -385,7 +385,7 @@ fun PlayerControls(
                     }
                 }
                 .then(
-                    if (fullscreen && settings.swipeGesturesEnabled) Modifier.pointerInput(settings.swipeBrightness, settings.swipeVolume, settings.swipeToDismissFullscreen, settings.seekSwipeGesturesEnabled, settings.swipeGesturesEnabled, settings.speedSwipeSide, settings.speedSwipeStep, settings.moreVideosSwipeEnabled, settings.chapterSkipGestureEnabled) {
+                    if (fullscreen) Modifier.pointerInput(settings.swipeBrightness, settings.swipeVolume, settings.swipeToDismissFullscreen, settings.seekSwipeGesturesEnabled, settings.swipeGesturesEnabled, settings.speedSwipeSide, settings.speedSwipeStep, settings.moreVideosSwipeEnabled, settings.chapterSkipGestureEnabled) {
                         var mode = 0 // 1 brightness, 2 volume, 3 dismiss / more videos
                         var startY = 0f
                         var value = 0f
@@ -398,11 +398,11 @@ fun PlayerControls(
                                 startY = o.y
                                 // Flow's speed_swipe_side: that side's vertical swipe changes
                                 // speed instead of brightness/volume.
-                                val onSpeedSide = when (settings.speedSwipeSide) {
+                                val onSpeedSide = settings.swipeGesturesEnabled && (when (settings.speedSwipeSide) {
                                     "left" -> o.x < w * 0.28f
                                     "right" -> o.x > w * 0.72f
                                     else -> false
-                                } || (latestState.audioOnly && settings.musicSideSwipes && settings.musicSpeedSwipe && o.x < w * 0.28f)
+                                } || (latestState.audioOnly && settings.musicSideSwipes && settings.musicSpeedSwipe && o.x < w * 0.28f))
                                 mode = when {
                                     o.y > h * 0.72f && settings.moreVideosSwipeEnabled -> 3
                                     onSpeedSide -> 4
@@ -615,7 +615,7 @@ fun PlayerControls(
                             tint = Color.White.copy(alpha = if (state.captions.isEmpty()) 0.5f else 1f), modifier = Modifier.size(22.dp),
                         )
                     }
-                    IconButton(onClick = { interaction++; manager.toggleVoiceOver() }, modifier = Modifier.size(40.dp)) {
+                    if (settings.overlayVoiceOverEnabled || state.voiceOverOn || state.voiceOverLoading || state.voiceOverLanguages.isNotEmpty()) IconButton(onClick = { interaction++; manager.toggleVoiceOver() }, modifier = Modifier.size(40.dp)) {
                         if (state.voiceOverLoading) {
                             CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                         } else {
