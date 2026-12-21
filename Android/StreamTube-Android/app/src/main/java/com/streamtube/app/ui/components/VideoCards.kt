@@ -67,21 +67,24 @@ import kotlinx.coroutines.launch
 fun rememberBranding(video: VideoItem): Branding {
     val s = LocalSettings.current
     val c = LocalContainer.current
-    if (!s.daTitles && !s.daThumbnails) return Branding(null, null)
+    // Flow's dearrow_thumbnails_only / dearrow_titles_only narrow the replaces.
+    val useTitles = s.daTitles && !s.dearrowThumbnailsOnly
+    val useThumbs = s.daThumbnails && !s.dearrowTitlesOnly
+    if (!useTitles && !useThumbs) return Branding(null, null)
     val initial = remember(video.id) { c.deArrow.cached(video.id) ?: Branding(null, null) }
     val b by produceState(initial, video.id) {
         value = runCatching { c.deArrow.branding(s.daServer, s.daThumbServer, video.id) }.getOrDefault(Branding(null, null))
     }
     val thumb = when {
-        b.thumbnail != null && s.daThumbnails -> b.thumbnail
+        b.thumbnail != null && useThumbs -> b.thumbnail
         // Flow's dearrow_random_frame: deterministic pseudo-random frame via the DeArrow thumb server.
-        s.daThumbnails && s.dearrowRandomFrame && video.durationSec > 0 -> {
+        useThumbs && s.dearrowRandomFrame && video.durationSec > 0 -> {
             val t = ((video.id.hashCode().toLong() and 0x7fffffffL) % video.durationSec).toDouble()
             "${s.daThumbServer.trimEnd('/')}/api/v1/getThumbnail?videoID=${video.id}&time=$t"
         }
         else -> null
     }
-    return Branding(b.title.takeIf { s.daTitles }, thumb)
+    return Branding(b.title.takeIf { useTitles }, thumb)
 }
 
 @Composable
@@ -98,9 +101,20 @@ fun VideoThumbnail(
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val extra = StreamTubeTheme.extra
+    // Flow's thumbnail_quality_*: swap the YouTube still to the chosen tier.
+    val thumbQWifi = LocalSettings.current.thumbnailQualityWifi
+    val thumbQCell = LocalSettings.current.thumbnailQualityCellular
+    val thumbUrl = remember(thumbnailOverride, video.thumbnail, thumbQWifi, thumbQCell) {
+        val src = thumbnailOverride ?: video.thumbnail
+        val q = thumbQWifi.ifBlank { thumbQCell }
+        val still = when (q) {
+            "high" -> "maxresdefault"; "medium" -> "mqdefault"; "low" -> "default"; else -> ""
+        }
+        if (still.isEmpty()) src else Regex("/(maxresdefault|hqdefault|mqdefault|sddefault|default)\\.jpg").replace(src, "/$still.jpg")
+    }
     Box(modifier.aspectRatio(16f / 9f).clip(shape).background(extra.skeleton)) {
         AsyncImage(
-            model = thumbnailOverride ?: video.thumbnail,
+            model = thumbUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -146,7 +160,7 @@ fun VideoThumbnail(
 @Composable
 private fun metaLine(v: VideoItem, hideViews: Boolean, includeChannel: Boolean): String {
     val views = if (hideViews) null else if (v.isLive) Format.watching(LocalResources.current, v.viewCount) else Format.views(LocalResources.current, v.viewCount)
-    val time = if (v.isLive) null else Format.uploadTime(LocalResources.current, v.uploadedAt, v.uploadedText)
+    val time = if (v.isLive) null else Format.uploadTime(LocalResources.current, v.uploadedAt, v.uploadedText, System.currentTimeMillis(), LocalSettings.current.dateDisplayMode, LocalSettings.current.dateFormatStyle)
     return Format.meta(if (includeChannel) v.channelName else null, views, time)
 }
 
@@ -164,12 +178,13 @@ fun VideoCard(
     val s = LocalSettings.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val branding = rememberBranding(video)
-    val rounded = s.roundedThumbnails && !edgeToEdge
+    val rounded = s.roundedThumbnails && !edgeToEdge && s.videoCardStyle != "full_width"
+    val compactCard = s.videoCardStyle == "compact"
     Column(
         modifier.fillMaxWidth().combinedClickable(
             onClick = { if (video.isShort && !s.shortsInRegularPlayer) actions.openShort(video) else actions.playVideo(video, queue) },
             onLongClick = { actions.showVideoMenu(video) },
-        ).padding(bottom = 20.dp)
+        ).padding(bottom = if (compactCard) 12.dp else 20.dp)
     ) {
         VideoThumbnail(
             video,
@@ -209,11 +224,15 @@ fun VideoCard(
             Column(Modifier.weight(1f).padding(top = 7.dp)) {
                 Text(
                     branding.title ?: video.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 21.sp),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = if (compactCard) 14.sp else 15.sp, lineHeight = if (compactCard) 19.sp else 21.sp),
+                    maxLines = if (s.videoTitleMaxLines > 0) s.videoTitleMaxLines else 2, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Flow's ai_list_warn_enabled: badge listed channels.
+                    if (s.aiListWarnEnabled && s.aiListAllowed.any { it == video.channelUrl || it == video.channelName }) {
+                        Text("Possible AI channel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 6.dp))
+                    }
                     Text(
                         metaLine(video, s.hideViewCounts, includeChannel = true),
                         style = MaterialTheme.typography.bodySmall,
@@ -267,13 +286,18 @@ fun VideoRow(
             Text(
                 branding.title ?: video.title,
                 style = MaterialTheme.typography.titleSmall,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                maxLines = if (s.videoTitleMaxLines > 0) s.videoTitleMaxLines else 2, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                video.channelName, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    video.channelName, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (s.aiListWarnEnabled && s.aiListAllowed.any { it == video.channelUrl || it == video.channelName }) {
+                    Text("Possible AI channel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
             val meta = metaLine(video, s.hideViewCounts, includeChannel = false)
             if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }

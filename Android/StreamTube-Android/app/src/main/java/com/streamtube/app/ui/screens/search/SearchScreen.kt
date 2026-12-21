@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -251,12 +252,26 @@ fun SearchScreen(initial: String?) {
 @Composable
 private fun Suggestions(vm: SearchViewModel, text: String, onPick: (String) -> Unit, onFill: (String) -> Unit, onDelete: (String) -> Unit) {
     val suggestions by vm.suggestions.collectAsState()
+    // Flow's deep_flow_on_search: a Deep Flow switch above recent searches.
+    val dfSettings = com.streamtube.app.ui.LocalSettings.current
+    val dfContainer = com.streamtube.app.ui.LocalContainer.current
+    val dfScope = androidx.compose.runtime.rememberCoroutineScope()
     val history by vm.history.collectAsState()
     val matchingHistory = history.map { it.query }.filter { text.isBlank() || it.contains(text.trim(), ignoreCase = true) }.take(if (text.isBlank()) 20 else 4)
     val rest = suggestions.filter { s -> matchingHistory.none { it.equals(s, true) } }
-    LazyColumn(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+    if (dfSettings.deepFlowOnSearch) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Deep Flow", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Switch(dfSettings.deepFlowActive, { on ->
+                dfScope.launch { dfContainer.settings.set(com.streamtube.app.data.prefs.K.deepFlowActive, on) }
+            })
+        }
+    }
+    LazyColumn(Modifier.weight(1f)) {
         items(matchingHistory, key = { "h$it" }) { q -> SuggestionRow(Icons.Outlined.History, q, text, { onPick(q) }, { onFill(q) }, { onDelete(q) }) }
         if (text.isNotBlank()) items(rest, key = { "s$it" }) { q -> SuggestionRow(Icons.Outlined.Search, q, text, { onPick(q) }, { onFill(q) }, null) }
+    }
     }
 }
 
@@ -306,7 +321,9 @@ private fun Results(vm: SearchViewModel) {
             }
             state.error != null && state.items.isEmpty() -> ErrorState(state.error!!, onRetry = { vm.retry() })
             state.loaded && items.isEmpty() -> StateMessage(Icons.Outlined.SearchOff, "No results", "Try different keywords or remove filters.")
-            else -> SearchResultGrid(
+            else -> if (!settings.searchIsGridMode) {
+                SearchResultList(items = items, progress = progress, onLoadMore = { vm.loadMore() })
+            } else SearchResultGrid(
                 items = items,
                 progress = progress,
                 columns = columns,
@@ -316,6 +333,30 @@ private fun Results(vm: SearchViewModel) {
                 onLoadMore = { vm.loadMore() },
                 onRetryMore = { vm.retryMore() },
             )
+        }
+    }
+}
+
+/** List-mode search results (Flow's search_is_grid_mode off): rows in a column. */
+@Composable
+internal fun SearchResultList(
+    items: List<ContentItem>,
+    progress: Map<String, Float>,
+    modifier: Modifier = Modifier,
+    onLoadMore: () -> Unit = {},
+) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    listState.OnNearEnd { onLoadMore() }
+    androidx.compose.foundation.lazy.LazyColumn(state = listState, modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
+        items(
+            items = items,
+            key = { it.key },
+        ) { item ->
+            when (item) {
+                is VideoItem -> com.streamtube.app.ui.components.VideoRow(item, progress = progress[item.id] ?: 0f)
+                is ChannelItem -> ChannelRow(item)
+                else -> Unit
+            }
         }
     }
 }

@@ -68,7 +68,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             dao.progress(id, 0f, DownloadEntity.RUNNING, 0)
             val details = container.youtube.video(entity.videoId, forceRefresh = true)
             val audio = pickAudio(details.audioStreams)
-            val video = if (entity.audioOnly) null else pickVideo(details.videoStreams, quality)
+            val video = if (entity.audioOnly) null else pickVideo(details.videoStreams, quality, (inputData.getString(KEY_CODEC) ?: ""))
             val muxed = if (!entity.audioOnly && (video == null || audio == null)) details.muxedStreams.maxByOrNull { it.height } else null
 
             val parts = listOfNotNull(if (muxed == null) video else muxed, if (muxed == null) audio else null)
@@ -142,9 +142,19 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return (mp4.filter { it.isOriginalAudio }.ifEmpty { mp4 }).maxByOrNull { it.bitrate }
     }
 
-    private fun pickVideo(list: List<MediaStream>, quality: Int): MediaStream? {
-        val h264 = list.filter { it.codec.startsWith("avc1") }
+    private fun pickVideo(list: List<MediaStream>, quality: Int, codec: String? = ""): MediaStream? {
         fun q(s: MediaStream) = minOf(s.width, s.height)
+        // Flow's default_download_codec: prefer that codec family at/below the quality.
+        val preferred = when (codec) {
+            "av1" -> list.filter { it.codec.startsWith("av01") }
+            "vp9" -> list.filter { it.codec.startsWith("vp9") || it.codec.startsWith("vp09") }
+            "h264" -> list.filter { it.codec.startsWith("avc1") }
+            else -> emptyList()
+        }
+        (preferred.ifEmpty { list.filter { it.codec.startsWith("avc1") } })
+            .filter { q(it) <= quality }.maxWithOrNull(compareBy({ q(it) }, { it.fps }))
+            ?.let { return it }
+        val h264 = list.filter { it.codec.startsWith("avc1") }
         return h264.filter { q(it) <= quality }.maxWithOrNull(compareBy({ q(it) }, { it.fps }))
             ?: h264.minByOrNull { q(it) }
     }
@@ -292,6 +302,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     private fun notifyDone(e: DownloadEntity, ok: Boolean, error: String?) {
+        // Flow's notifications suite: master + downloads toggles.
+        val s = container.settings.current
+        if (!s.notificationsEnabled || !s.notifDownloadsEnabled) return
         val n = NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(e.title)
@@ -308,6 +321,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         const val KEY_SUBS = "subs"
         const val KEY_THREADS = "threads"
         const val KEY_LIMIT = "limit"
+        const val KEY_CODEC = "codec"
         const val CHANNEL = "downloads"
     }
 }

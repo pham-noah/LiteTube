@@ -45,7 +45,7 @@ class DownloadRepository(
             .setRequiredNetworkType(if (settings.current.dlWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setInputData(workDataOf(DownloadWorker.KEY_ID to id, DownloadWorker.KEY_QUALITY to quality, DownloadWorker.KEY_SUBS to includeSubs, DownloadWorker.KEY_THREADS to settings.current.downloadThreads, DownloadWorker.KEY_LIMIT to settings.current.concurrentDownloads))
+            .setInputData(workDataOf(DownloadWorker.KEY_ID to id, DownloadWorker.KEY_QUALITY to quality, DownloadWorker.KEY_SUBS to includeSubs, DownloadWorker.KEY_THREADS to settings.current.downloadThreads, DownloadWorker.KEY_LIMIT to settings.current.concurrentDownloads, DownloadWorker.KEY_CODEC to settings.current.defaultDownloadCodec))
             .setConstraints(constraints)
             .addTag("download")
             .build()

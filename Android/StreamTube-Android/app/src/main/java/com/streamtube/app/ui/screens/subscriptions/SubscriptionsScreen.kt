@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,7 +90,10 @@ class SubscriptionsViewModel(private val c: AppContainer) : ViewModel() {
     fun refreshIfStale(subs: List<Subscription>) {
         if (refreshedOnce || subs.isEmpty()) return
         refreshedOnce = true
-        val intervalMin = c.settings.current.subscriptionCheckIntervalMinutes
+        val s = c.settings.current
+        val intervalMin = s.subscriptionCheckIntervalMinutes
+        // Flow's subs_refresh_on_startup / subs_refresh_when_opened.
+        if (s.subsRefreshOnStartup || s.subsRefreshWhenOpened) { refresh(); return }
         if (System.currentTimeMillis() - c.feed.lastRefresh > (if (intervalMin > 0) intervalMin else 30) * 60_000L) refresh()
     }
 
@@ -117,7 +121,10 @@ fun SubscriptionsScreen() {
     val progress by vm.progress.collectAsState()
     val filter by vm.filter.collectAsState()
     var chip by rememberSaveable { mutableIntStateOf(0) }
-    val chips = listOf("All", "Today", "Videos", "Shorts", "Live")
+    // Flow's subs groups: selected group name ("" = all, "Ungrouped" = no group).
+    var groupChip by rememberSaveable { mutableStateOf("") }
+    // Flow's subs_posts_chip: a Posts chip (community posts aren't in the feed yet).
+    val chips = if (settings.subsPostsChip) listOf("All", "Today", "Videos", "Shorts", "Live", "Posts") else listOf("All", "Today", "Videos", "Shorts", "Live")
 
     LaunchedEffect(subs) { subs?.let { vm.refreshIfStale(it) } }
     com.streamtube.app.ui.OnTabReselect(com.streamtube.app.ui.SubscriptionsRoute) {
@@ -136,13 +143,26 @@ fun SubscriptionsScreen() {
             MainTopBar()
             val list = subs.orEmpty().filter { !settings.hideUnplayableSubscriptions || it.channelUrl !in settings.unplayableChannels }
             if (list.isNotEmpty()) {
+                if (settings.subsGroupsEnabled) {
+                    val groupNames = settings.channelGroupNames
+                    val allChips = listOf("") + groupNames + if (settings.subsUngroupedEnabled) listOf("Ungrouped") else emptyList()
+                    if (allChips.size > 1) {
+                        ChipRow(allChips.map { if (it.isEmpty()) "All" else it }, allChips.indexOf(groupChip).coerceAtLeast(0), { idx -> groupChip = allChips.getOrElse(idx) { "" } }, Modifier.padding(bottom = 4.dp))
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(list, key = { it.channelUrl }) { s -> ChannelBubble(s) { actions.openChannel(s.channelUrl, s.name) } }
                     }
                     TextButton(onClick = { actions.openSubscriptionsManager() }) { Text("All") }
                 }
-                ChipRow(chips, chip, { chip = it }, Modifier.padding(bottom = 8.dp))
+                if (settings.subsShowCheckedVideoCount) {
+                    Text("${feed.orEmpty().size} videos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                }
+                ChipRow(chips, chip, { idx ->
+                    if (chips.getOrNull(idx) == "Posts") actions.toast("Community posts aren't in this feed yet")
+                    else chip = idx
+                }, Modifier.padding(bottom = 8.dp))
             }
             AnimatedVisibility(refresh.running, enter = expandVertically(), exit = shrinkVertically()) {
                 val f = if (refresh.total > 0) refresh.done.toFloat() / refresh.total else 0f
@@ -162,26 +182,44 @@ fun SubscriptionsScreen() {
             }
             else -> {
                 val all = feed.orEmpty()
-                val visible = remember(all, filter, chip) {
+                val visible = remember(all, filter, chip, groupChip, settings.channelGroups, settings.subsGroupsEnabled) {
                     val dayAgo = System.currentTimeMillis() - 86_400_000L
                     val filtered0 = filter?.apply(all, allowShorts = true)?.filterIsInstance<VideoItem>() ?: all
+                    // Flow's subs groups: keep only the selected group's channels.
+                    val grouped = if (settings.subsGroupsEnabled && groupChip.isNotEmpty()) {
+                        val keep = if (groupChip == "Ungrouped") { url: String -> settings.channelGroupOf(url) == null }
+                            else { url: String -> settings.channelGroupOf(url) == groupChip }
+                        filtered0.filter { keep(it.channelUrl) }
+                    } else filtered0
                     // Flow's subscription_show_*: feed-type filters for the All view.
-                    val base = filtered0.filter { v ->
+                    val base = grouped.filter { v ->
                         (v.isShort && settings.subscriptionShowShorts) ||
                         (v.isLive && settings.subscriptionShowLive) ||
                         (v.isUpcoming && settings.subscriptionShowUpcoming) ||
                         (!v.isShort && !v.isLive && !v.isUpcoming && settings.subscriptionShowVideos)
                     }
-                    when (chip) {
+                    val chipped = when (chip) {
                         1 -> base.filter { (it.uploadedAt ?: 0) >= dayAgo }
                         2 -> base.filter { !it.isShort && !it.isLive }
                         3 -> base.filter { it.isShort }
                         4 -> base.filter { it.isLive || it.isUpcoming }
                         else -> base
                     }
+                    // Flow's subs_sort_mode / subs_pinned_channels.
+                    val sorted = when (settings.subsSortMode) {
+                        "name" -> chipped.sortedBy { it.channelName.lowercase() }
+                        "unread" -> chipped.sortedWith(compareByDescending<VideoItem> { it.uploadedAt ?: 0L })
+                        else -> chipped
+                    }
+                    if (settings.subsPinnedChannels.isNotEmpty()) {
+                        sorted.sortedBy { v ->
+                            settings.subsPinnedChannels.indexOfFirst { it == v.channelUrl || it == v.channelName }.let { if (it < 0) Int.MAX_VALUE else it }
+                        }
+                    } else sorted
                 }
                 val gridState = vm.grid
-                val columns = if (settings.gridColumns > 0) GridCells.Fixed(settings.gridColumns) else GridCells.Adaptive(340.dp)
+                // Flow's subs_full_width_view: single full-width column.
+                val columns = if (settings.subsFullWidthView) GridCells.Fixed(1) else if (settings.gridColumns > 0) GridCells.Fixed(settings.gridColumns) else GridCells.Adaptive(340.dp)
                 com.streamtube.app.ui.components.RefreshBox(refresh.running && all.isNotEmpty(), { vm.refresh() }, padding.calculateTopPadding(), Modifier.fillMaxSize()) {
                     when {
                         feed == null || (all.isEmpty() && refresh.running) -> LazyVerticalGrid(columns, contentPadding = padding, userScrollEnabled = false) {
@@ -211,6 +249,7 @@ fun SubscriptionsScreen() {
 
 @Composable
 private fun ChannelBubble(s: Subscription, onClick: () -> Unit) {
+    val settings = com.streamtube.app.ui.LocalSettings.current
     Column(
         Modifier.width(68.dp).clickable(onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -221,5 +260,11 @@ private fun ChannelBubble(s: Subscription, onClick: () -> Unit) {
             s.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp),
         )
+        // Flow's show_channel_group_badges.
+        if (settings.showChannelGroupBadges) {
+            settings.channelGroupOf(s.channelUrl)?.let { g ->
+                Text(g, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
+            }
+        }
     }
 }

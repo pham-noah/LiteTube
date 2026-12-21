@@ -128,7 +128,13 @@ impl PlaylistPage {
             info: None,
             authed: false,
             filter: None,
-            sort: 0,
+            sort: match store::settings_snapshot().playlist_sort_order.as_str() {
+                "title" => 1,
+                "longest" => 2,
+                "shortest" => 3,
+                "channel" => 4,
+                _ => 0,
+            },
         }
     }
 

@@ -43,6 +43,13 @@ import java.util.concurrent.ConcurrentHashMap
 @Serializable
 class AccountInfo(val name: String, val handle: String? = null, val avatar: String? = null)
 
+/** One channel the browser session can act as (PR #569's switcher, ported from desktop).
+ *  [pageId] is null for the Google account's own channel. */
+data class Channel(val name: String, val handle: String? = null, val avatar: String? = null, val pageId: String? = null) {
+    /** "Name  ·  @handle", the way youtube.com names it. */
+    val label: String get() = handle?.takeIf { it.isNotBlank() }?.let { "$name  ·  $it" } ?: name
+}
+
 /** A code for the user to approve at youtube.com/activate. */
 class DeviceCode(val deviceCode: String, val userCode: String, val intervalSec: Int, val expiresInSec: Int) {
     /** The activation page with the code already filled in. */
@@ -231,6 +238,50 @@ class AccountRepository(
     }
 
     suspend fun disconnectWeb() = lock.withLock { save(stored.copy(web = null)) }
+
+    /** The channels this browser session can act as: the account's own channel first,
+     *  then its brand accounts — youtube.com's switcher. A TV sign-in can't switch:
+     *  its token is granted to one channel (YouTube 401s another channel's page id). */
+    suspend fun channels(): List<Channel> {
+        val cur = stored.web ?: throw IOException("Browser sign-in not connected")
+        // asked as the account itself (no page id), whichever channel is active
+        val r = InnerTube.call("account/accounts_list", InnerTube.Client.WEB, InnerTubeAuth.Cookies(cur.cookies, null)) {}
+        val list = parseChannels(r)
+        check(list.isNotEmpty()) { "YouTube listed no channels for this account" }
+        _channels.value = list
+        // keep the stored account name/picture in step with the active entry
+        val active = list.firstOrNull { it.pageId == cur.pageId }
+        if (active != null && (active.name != cur.account.name || active.avatar != cur.account.avatar)) {
+            val updated = cur.copy(account = AccountInfo(active.name, active.handle, active.avatar))
+            lock.withLock { save(stored.copy(web = updated)) }
+        }
+        return list
+    }
+
+    private val _channels = MutableStateFlow<List<Channel>>(emptyList())
+    /** The channels last listed, so a menu can draw before the network answers. */
+    val channelList: kotlinx.coroutines.flow.StateFlow<List<Channel>> = _channels.asStateFlow()
+
+    /** The page id the browser session acts as; null = own channel (or no web session). */
+    fun currentChannelPageId(): String? = stored.web?.pageId
+
+    /** Acts as another channel of the same Google account — youtube.com's channel
+     *  picker, without signing in again. Returns the channel's name as YouTube confirms it. */
+    suspend fun switchChannel(channel: Channel): String {
+        require(channel.pageId == null || validPageId(channel.pageId)) { "Invalid YouTube page ID" }
+        val cur = stored.web ?: throw IOException("Browser sign-in not connected")
+        if (cur.pageId == channel.pageId) return cur.account.name
+        val next = cur.copy(pageId = channel.pageId)
+        // asked as the new channel: its name is the proof YouTube took it
+        val r = InnerTube.call("account/account_menu", InnerTube.Client.WEB, InnerTubeAuth.Cookies(next.cookies, next.pageId)) {}
+        val header = J.find(r, "activeAccountHeaderRenderer") ?: throw IOException("YouTube didn't accept the channel")
+        val name = J.optText(header["accountName"]) ?: J.optText(header["channelHandle"]) ?: throw IOException("YouTube didn't accept the channel")
+        val account = AccountInfo(name, J.optText(header["channelHandle"]), J.bestThumb(header["accountPhoto"]))
+        lock.withLock { save(stored.copy(web = next.copy(account = account))) }
+        return name
+    }
+
+    private fun validPageId(id: String): Boolean = id.isNotEmpty() && id.length <= 32 && id.all(Char::isDigit)
 
     // ─────────────── account actions ───────────────
 
@@ -529,4 +580,33 @@ class AccountRepository(
             return id.takeIf { it.length == 24 && it.all { c -> c.isLetterOrDigit() || c == '_' || c == '-' } }
         }
     }
+}
+
+/** youtube.com's account switcher: a brand account carries a page id, the account's
+ *  own channel doesn't. Other items without one are other Google accounts signed in
+ *  in the same browser, which a page id can't act as. Ported from desktop parse_channels. */
+internal fun parseChannels(v: kotlinx.serialization.json.JsonElement): List<Channel> {
+    val found = J.findAll(v, "accountItem")
+    val listed = found.mapNotNull { item ->
+        val tokens = J.arr(item["serviceEndpoint"]?.let { J.find(it, "selectActiveIdentityEndpoint") }?.get("supportedTokens"))
+        val datasync = tokens.firstNotNullOfOrNull { tok ->
+            J.str(J.find(tok, "datasyncIdToken")?.get("datasyncIdToken"))?.split("||", limit = 2)
+        }
+        val pageId = tokens.firstNotNullOfOrNull { tok -> J.str(J.find(tok, "pageIdToken")?.get("pageId")) }
+        val login = datasync?.let { (a, b) -> (if (b.isEmpty()) a else b).takeIf { it.isNotEmpty() } }
+        val name = J.optText(item["accountName"])?.trim() ?: return@mapNotNull null
+        val handle = J.optText(item["channelHandle"]) ?: J.optText(item["accountByline"])?.takeIf { it.startsWith("@") }
+        val avatar = J.bestThumb(item["accountPhoto"])
+        Triple(login, Channel(name, handle, avatar, pageId), item)
+    }
+    val own = listed.indexOfFirst { it.second.pageId == null }
+    if (own < 0) return emptyList()
+    val login = listed[own].first
+    val alone = listed.count { it.second.pageId == null } == 1
+    val out = mutableListOf(listed[own].second)
+    for ((theirs, channel) in listed.map { it.first to it.second }) {
+        val belongs = if (login != null && theirs != null) login == theirs else alone
+        if (channel.pageId != null && belongs && out.none { it.pageId == channel.pageId }) out += channel
+    }
+    return out
 }

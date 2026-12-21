@@ -16,6 +16,7 @@ import com.streamtube.app.player.PlayerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -42,18 +43,55 @@ class AppContainer(val context: Context) {
     val deArrow = DeArrow()
     val watchReporter = com.streamtube.app.data.account.WatchReporter(account, settings, scope)
     val player by lazy { PlayerManager(context, scope, youtube, library, settings, sponsorBlock, watchReporter, account) }
+
+    /** Flow's shorts_pip_enabled: a Short is on screen and eligible for PiP. */
+    @Volatile var shortsPipActive: Boolean = false
     val downloads = DownloadRepository(context, db, settings)
+
+    init {
+        // Flow's auto_download_playlist_additions (see LibraryRepository.onPlaylistAddition):
+        // download the new video when someone already in the playlist is downloaded.
+        library.onPlaylistAddition = { pid, v ->
+            val memberIds = library.playlistVideos(pid).first().map { it.videoId }.toSet()
+            val downloadedIds = downloads.downloads.first().map { it.videoId }.toSet()
+            if (v.id !in downloadedIds && memberIds.any { it in downloadedIds }) {
+                downloads.enqueue(v, false, settings.current.dlQuality)
+            }
+        }
+    }
     val engagement = com.streamtube.app.data.Engagement(this)
     val accountSync = com.streamtube.app.data.account.AccountSync(account, library)
     val updater = com.streamtube.app.data.update.AppUpdater(context, scope, settings)
 
     init {
         scope.launch {
+            // Flow's auto_backup_frequency: write a full backup when one is due
+            // (the newest file in files/backups/ is the last-run record).
+            val freq = settings.current.autoBackupFrequency
+            if (freq == "daily" || freq == "weekly") {
+                val dir = java.io.File(context.filesDir, "backups")
+                val newest = dir.listFiles()?.maxByOrNull { it.lastModified() }
+                val dueMs = if (freq == "daily") 86_400_000L else 7 * 86_400_000L
+                if (newest == null || System.currentTimeMillis() - newest.lastModified() > dueMs) {
+                    runCatching {
+                        dir.mkdirs()
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+                        val text = com.streamtube.app.data.backup.FullBackup.export(db, settings)
+                        java.io.File(dir, "litetube-backup-$stamp.json").writeText(text)
+                        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
+                    }
+                }
+            }
+        }
+        scope.launch {
             settings.settings.collect { s ->
                 NetworkOptions.ipv4Only = s.ipv4Only
                 NetworkOptions.proxyType = s.proxyType
                 NetworkOptions.proxyHost = s.proxyHost
                 NetworkOptions.proxyPort = s.proxyPort
+                NetworkOptions.proxyUsername = s.proxyUsername
+                NetworkOptions.proxyPassword = s.proxyPassword
+                player.applyCallAndHeadphoneSettings()
             }
         }
         scope.launch {

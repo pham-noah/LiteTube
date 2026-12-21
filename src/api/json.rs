@@ -483,6 +483,22 @@ pub fn now() -> i64 {
         .unwrap_or(0)
 }
 
+pub fn absolute_from_ts(ts: i64) -> String {
+    absolute_from_ts_styled(ts, "")
+}
+
+/// Flow's date_format_style picks the absolute layout ("short" / "iso").
+pub fn absolute_from_ts_styled(ts: i64, style: &str) -> String {
+    let fmt = match style {
+        "short" => "%d %b %y",
+        "iso" => "%Y-%m-%d",
+        _ => "%d %b %Y",
+    };
+    chrono::DateTime::from_timestamp(ts, 0)
+        .map(|d| d.format(fmt).to_string())
+        .unwrap_or_default()
+}
+
 pub fn relative_from_ts(ts: i64) -> String {
     use crate::i18n::{self, AppLanguage};
 

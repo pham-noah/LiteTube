@@ -51,6 +51,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -176,6 +178,7 @@ fun PlayerSheet(
     val density = LocalDensity.current
     var showSettings by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
+    var pinchZoomOn by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val onLink = rememberLinkHandler(manager) { sheet.panel = null }
@@ -213,7 +216,8 @@ fun PlayerSheet(
         val fullH = maxHeight
         val wide = !fs && fullW > 700.dp
         val videoWExpanded = if (fs) fullW else if (wide) fullW * 0.62f else fullW
-        val aspect = state.aspectRatio.coerceIn(0.5f, 2.5f)
+        // Flow's adaptive_player_size_enabled: off pins the sheet video to 16:9.
+val aspect = if (settings.adaptivePlayerSizeEnabled) state.aspectRatio.coerceIn(0.5f, 2.5f) else 16f / 9f
         val videoHExpanded = when {
             fs -> fullH
             wide -> (videoWExpanded / 16f * 9f).coerceAtMost(fullH * 0.62f)
@@ -221,7 +225,8 @@ fun PlayerSheet(
         }
         // "youtube": the floating window of YouTube's app; else the classic bar docked above the tabs.
         val floating = settings.miniPlayerStyle == "youtube"
-        val miniH = 64.dp
+        // Flow's mini_player_scale: scales the collapsed mini-player row.
+val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(0.6f, 1.6f)).dp
         val miniW = miniH * 16f / 9f
         // Floating window: a 16:9 video the user can move, pinch to resize and tuck into an edge.
         val floatMargin = 10.dp
@@ -280,7 +285,7 @@ fun PlayerSheet(
                     if (dismissed > 0f) {
                         if (dismissed > 0.5f || velocity > 1500f) {
                             androidx.compose.animation.core.animate(dismissed, 1f) { x, _ -> sheet.dismiss = x }
-                            manager.stop(); onClosed()
+                            if (settings.keepPlayingAfterSwipe) { onClosed() } else { manager.stop(); onClosed() }
                             sheet.dismiss = 0f
                         } else androidx.compose.animation.core.animate(dismissed, 0f, animationSpec = spring(stiffness = Spring.StiffnessMedium)) { x, _ -> sheet.dismiss = x }
                         return@launch
@@ -333,7 +338,7 @@ fun PlayerSheet(
                     sheet.floatY = y
                     sheet.dismiss = ((y - maxYPx) / floatHPx).coerceIn(0f, 1f)
                 }
-                manager.stop(); onClosed()
+                if (settings.keepPlayingAfterSwipe) { onClosed() } else { manager.stop(); onClosed() }
                 sheet.floatY = Float.NaN
                 sheet.dismiss = 0f
             }
@@ -374,7 +379,14 @@ fun PlayerSheet(
                         }
                         if (moved) {
                             val oldW = with(density) { (fullW * sheet.floatScale).coerceIn(150.dp, fullW - floatMargin * 2).toPx() }
-                            if (zoom != 1f) sheet.floatScale = (sheet.floatScale * zoom).coerceIn(0.38f, 0.9f)
+                            // Flow's pinch_zoom_mode: "off" ignores pinch; "zoom"
+                            // toggles video zoom (the gesture's own zoom factor is
+                            // this block's `zoom` local, so use pinchZoomOn).
+                            when (settings.pinchZoomMode) {
+                                "off" -> {}
+                                "zoom" -> if (zoom != 1f) pinchZoomOn = !pinchZoomOn
+                                else -> if (zoom != 1f) sheet.floatScale = (sheet.floatScale * zoom).coerceIn(0.38f, 0.9f)
+                            }
                             val newW = with(density) { (fullW * sheet.floatScale).coerceIn(150.dp, fullW - floatMargin * 2).toPx() }
                             val x0 = if (sheet.floatX.isNaN()) fullWPx - oldW - marginPx else sheet.floatX
                             val y0 = if (sheet.floatY.isNaN()) maxYPx else sheet.floatY
@@ -416,7 +428,7 @@ fun PlayerSheet(
             if (p > 0.01f && !fs) {
                 if (wide) {
                     Box(Modifier.offset(x = videoWExpanded).width(fullW - videoWExpanded).fillMaxHeight().padding(top = topPad).graphicsLayer { alpha = detailAlpha }) {
-                        WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave)
+                        WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave, onScrollAway = { f -> if (settings.playerScrollAwayEnabled) scope.launch { sheet.progress.snapTo((1f - (f / 600f)).coerceIn(0f, 1f)) } })
                     }
                     Box(Modifier.offset(y = topPad + videoH).width(videoWExpanded).height(fullH - topPad - videoH).graphicsLayer { alpha = detailAlpha }) {
                         val panel = sheet.panel ?: when {
@@ -428,7 +440,7 @@ fun PlayerSheet(
                     }
                 } else {
                     Box(Modifier.offset(y = videoY + videoH).fillMaxWidth().height(fullH - videoY - videoH).graphicsLayer { alpha = detailAlpha }) {
-                        WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave)
+                        WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave, onScrollAway = { f -> if (settings.playerScrollAwayEnabled) scope.launch { sheet.progress.snapTo((1f - (f / 600f)).coerceIn(0f, 1f)) } })
                         AnimatedVisibility(
                             sheet.panel != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
                         ) {
@@ -448,7 +460,20 @@ fun PlayerSheet(
             LaunchedEffect(sheet.fullscreen, current.id) { moreVideos = false }
             Box(
                 (if (fs) Modifier.fillMaxSize() else Modifier.offset(x = videoX, y = videoY).size(videoW, videoH)
-                    .then(if (floating && p < 1f) Modifier.shadow(10.dp * (1f - p), RoundedCornerShape(12.dp * (1f - p))).clip(RoundedCornerShape(12.dp * (1f - p))) else Modifier))
+                    .then(if (floating && p < 1f) {
+                        // Flow's mini_cover_shape(s)/mini_cover_paused_shape: corners on
+                        // the floating mini; the paused shape wins while paused.
+                        // mini_cover_motion/tap/ring have no surface here (stored only).
+                        val shapeName = if (!state.isPlaying && settings.miniCoverPausedShape.isNotEmpty()) {
+                            settings.miniCoverPausedShape
+                        } else {
+                            settings.miniCoverShape.ifEmpty { settings.miniCoverShapes.split(',').firstOrNull()?.trim().orEmpty() }
+                        }
+                        val r = when (shapeName) {
+                            "square" -> 0.dp; "pill" -> 24.dp; else -> 12.dp
+                        } * (1f - p)
+                        Modifier.shadow(10.dp * (1f - p), RoundedCornerShape(r)).clip(RoundedCornerShape(r))
+                    } else Modifier))
                     .graphicsLayer {
                         val down = sheet.fsPull.coerceIn(0f, 1f)
                         val up = sheet.fsPull.coerceIn(-1f, 0f)
@@ -474,7 +499,8 @@ fun PlayerSheet(
                                     val b = coords.boundsInWindow()
                                     onPipRectChanged(android.graphics.Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()))
                                 },
-                                zoom = zoom,
+                                // Flow's fullscreen_zoom_to_fill: fill (crop) in fullscreen.
+                                zoom = zoom || pinchZoomOn || (settings.fullscreenZoomToFill && fs),
                                 captionScale = settings.captionScale, captionBackground = settings.captionBackground, captionBold = settings.captionBold,
                                 showCaptions = p > 0.5f,
                             )
@@ -484,7 +510,7 @@ fun PlayerSheet(
                         Box(Modifier.fillMaxSize().clickable { scope.launch { sheet.expand() } })
                     }
                     if (floating && p < 0.05f) FloatingOverlay(manager, state.isPlaying, floatControls, onExpand = { floatControls = false; scope.launch { sheet.expand() } }) {
-                        manager.stop(); onClosed()
+                        if (settings.keepPlayingAfterSwipe) { onClosed() } else { manager.stop(); onClosed() }
                     }
                     if (p > 0.6f) {
                         PlayerControls(
@@ -583,7 +609,37 @@ fun PlayerSheet(
             if (!floating && (miniAlpha > 0f || isDragging)) {
                 val branding = rememberBranding(current)
                 val progress by manager.progress.collectAsState()
-                Box(Modifier.fillMaxWidth().height(miniH).alpha(miniAlpha)) {
+                // Flow's mini_bar_swipe_left/right_action: horizontal swipe on the mini bar.
+                var miniSwipeX by remember { mutableFloatStateOf(0f) }
+                Box(
+                    Modifier.fillMaxWidth().height(miniH).alpha(miniAlpha)
+                        .graphicsLayer { translationX = miniSwipeX }
+                        .pointerInput(settings.miniBarSwipeLeftAction, settings.miniBarSwipeRightAction, current.id) {
+                            if (settings.miniBarSwipeLeftAction.isEmpty() && settings.miniBarSwipeRightAction.isEmpty()) return@pointerInput
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    val act = when {
+                                        miniSwipeX < -160f -> settings.miniBarSwipeLeftAction
+                                        miniSwipeX > 160f -> settings.miniBarSwipeRightAction
+                                        else -> ""
+                                    }
+                                    miniSwipeX = 0f
+                                    when (act) {
+                                        "close" -> { if (settings.keepPlayingAfterSwipe) { onClosed() } else { manager.stop(); onClosed() } }
+                                        "next" -> manager.next()
+                                        "previous" -> manager.previous()
+                                        "watch_later" -> scope.launch { c.library.toggleWatchLater(current) }
+                                        "like" -> scope.launch { c.engagement.rate(current, com.streamtube.app.data.Rating.Liked) }
+                                        "download" -> scope.launch { c.downloads.enqueue(current, false, settings.dlQuality) }
+                                        "not_interested" -> scope.launch { c.settings.edit { it[com.streamtube.app.data.prefs.K.notInterested] = (it[com.streamtube.app.data.prefs.K.notInterested] ?: emptySet()) + current.id } }
+                                        "remove_from_queue" -> manager.removeFromQueue(state.queueIndex)
+                                    }
+                                },
+                                onDragCancel = { miniSwipeX = 0f },
+                                onHorizontalDrag = { change, dx -> change.consume(); miniSwipeX = (miniSwipeX + dx).coerceIn(-size.width.toFloat(), size.width.toFloat()) },
+                            )
+                        }
+                ) {
                     Row(
                         Modifier.fillMaxSize().padding(start = miniW).then(dragModifier).clickable(enabled = p < 0.1f) { scope.launch { sheet.expand() } },
                         verticalAlignment = Alignment.CenterVertically,
@@ -592,13 +648,25 @@ fun PlayerSheet(
                             Text(branding.title ?: current.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(current.channelName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        IconButton(onClick = { manager.togglePlay() }) {
-                            Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Play")
+                        if (settings.miniPlayerShowNextPrevControls && settings.miniPlayerShowSkipControls) {
+                            IconButton(onClick = { manager.previous() }, enabled = state.hasPrevious) { Icon(Icons.Filled.SkipPrevious, "Previous") }
+                            IconButton(onClick = { manager.next() }, enabled = state.hasNext) { Icon(Icons.Filled.SkipNext, "Next") }
                         }
-                        IconButton(onClick = { manager.stop(); onClosed() }) { Icon(Icons.Filled.Close, "Close") }
+                        if (settings.miniBarButtons != "off") {
+                            IconButton(onClick = { manager.togglePlay() }) {
+                                Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Play")
+                            }
+                            IconButton(onClick = { if (settings.keepPlayingAfterSwipe) { onClosed() } else { manager.stop(); onClosed() } }) { Icon(Icons.Filled.Close, "Close") }
+                        }
                     }
-                    val frac = if (progress.durationMs > 0) progress.positionMs.toFloat() / progress.durationMs else 0f
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(frac.coerceIn(0f, 1f)).height(2.dp).background(MaterialTheme.colorScheme.primary))
+                    // Flow's mini_bar_progress / mini_bar_background.
+                    if (settings.miniBarProgress) {
+                        val frac = if (progress.durationMs > 0) progress.positionMs.toFloat() / progress.durationMs else 0f
+                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(frac.coerceIn(0f, 1f)).height(2.dp).background(MaterialTheme.colorScheme.primary))
+                    }
+                    if (settings.miniBarBackground != "off") {
+                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)))
+                    }
                 }
             }
         }

@@ -52,6 +52,8 @@ fun FullscreenActions(vm: WatchViewModel, state: PlayerState, onComments: () -> 
     val comments by vm.comments.collectAsState()
     val live by vm.liveChat.collectAsState()
     val d = state.details
+    // Flow's overlay_fullscreen_actions_enabled.
+    if (!settings.overlayFullscreenActionsEnabled) return
     val liked = rating == Rating.Liked
     val disliked = rating == Rating.Disliked
     Row(

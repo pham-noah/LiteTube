@@ -68,13 +68,16 @@ pub fn dearrow_replaced_thumbnail(v: &VideoItem, url: &str, s: &store::Settings)
 }
 
 fn branded_with(v: &VideoItem, s: &store::Settings, cx: &mut App) -> (String, String) {
-    if !s.dearrow_titles && !s.dearrow_thumbnails {
+    // Flow's dearrow_thumbnails_only / dearrow_titles_only narrow the replaces.
+    let use_titles = s.dearrow_titles && !s.dearrow_thumbnails_only;
+    let use_thumbs = s.dearrow_thumbnails && !s.dearrow_titles_only;
+    if !use_titles && !use_thumbs {
         return (v.title.clone(), v.thumbnail.clone());
     }
     match crate::api::services::branding_cached(&v.id) {
         Some(Some(b)) => {
-            let title = if s.dearrow_titles { b.title.clone().unwrap_or(v.title.clone()) } else { v.title.clone() };
-            let thumb = match (s.dearrow_thumbnails, b.thumbnail_time) {
+            let title = if use_titles { b.title.clone().unwrap_or(v.title.clone()) } else { v.title.clone() };
+            let thumb = match (use_thumbs, b.thumbnail_time) {
                 (true, Some(t)) => crate::api::services::dearrow_thumbnail_url(&v.id, t),
                 _ => v.thumbnail.clone(),
             };
@@ -126,7 +129,12 @@ fn meta_line_with(v: &VideoItem, s: &store::Settings) -> String {
     } else if let Some(p) = &v.published_text {
         parts.push(p.clone());
     } else if let Some(ts) = v.published_ts {
-        parts.push(crate::api::json::relative_from_ts(ts));
+        // Flow's date_display_mode: absolute dates instead of relative ones.
+        if s.date_display_mode == "absolute" {
+            parts.push(crate::api::json::absolute_from_ts_styled(ts, &s.date_format_style));
+        } else {
+            parts.push(crate::api::json::relative_from_ts(ts));
+        }
     }
     parts.join(", ")
 }
@@ -354,6 +362,17 @@ fn video_menu_items_with(v: &VideoItem, save_to_watch_later: bool) -> Vec<MenuIt
                 }
             });
             toast(cx, t("Channel blocked. Manage in Settings → Content filters"));
+            cx.refresh_windows();
+        }));
+    }
+    if store::settings_snapshot().video_card_mark_watched_enabled {
+        let vm = v.clone();
+        items.push(MenuItem::new("eye", t("Mark as watched"), move |_, cx| {
+            store::history_add(&vm);
+            let dur = vm.duration_secs.unwrap_or(0) as f64;
+            store::history_progress(&vm.id, dur, dur);
+            cx.default_global::<Watched>().0.insert(vm.id.clone(), (dur, dur));
+            toast(cx, t("Marked as watched"));
             cx.refresh_windows();
         }));
     }
@@ -617,7 +636,7 @@ pub fn video_card(v: &VideoItem, width: Pixels, show_channel: bool, cx: &mut App
         .flex()
         .flex_col()
         .w(width)
-        .gap_3()
+        .gap_2()
         .cursor_pointer()
         .group("card")
         .on_aux_click(middle_click_tab(route.clone()))
@@ -658,7 +677,7 @@ pub fn video_card(v: &VideoItem, width: Pixels, show_channel: bool, cx: &mut App
                         .min_w_0()
                         .gap_1()
                         .child(
-                            video_title(SharedString::from(format!("vct-{}", v.id)), title, 3)
+                            video_title(SharedString::from(format!("vct-{}", v.id)), title, if s.video_title_max_lines > 0 { s.video_title_max_lines as usize } else { 3 })
                                 .text_base()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(p.text),
@@ -681,7 +700,8 @@ pub fn video_card(v: &VideoItem, width: Pixels, show_channel: bool, cx: &mut App
                                             navigate(r, window, cx);
                                         }
                                     })
-                                    .child(gpui_kit::base::SelectableText::new(SharedString::from(format!("vcn-{}", v.id)), v.channel_name.clone())),
+                                    .child(gpui_kit::base::SelectableText::new(SharedString::from(format!("vcn-{}", v.id)), v.channel_name.clone()))
+                                    .when(v.channel_id.as_ref().is_some_and(|cid| store::ai_list_warns(cid, &s)), |d| d.child(div().text_xs().px_1().rounded_md().bg(p.members).text_color(p.bg).child(t("Possible AI channel")))),
                             )
                         })
                         .child(div().text_sm().text_color(p.text2).truncate().child(meta))
@@ -1148,6 +1168,8 @@ pub fn channel_card(c: &ChannelItem, width: Pixels, cx: &mut App) -> AnyElement 
 
 pub fn playlist_card(pl: &PlaylistItem, width: Pixels, cx: &mut App) -> AnyElement {
     let p = pal(cx);
+    // Flow's playlists_compact_cards: tighter cards (one-line titles, no gap).
+    let compact_cards = store::settings_snapshot().playlists_compact_cards;
     let id = pl.id.clone();
     let h = width * (9. / 16.);
     div()
@@ -1155,7 +1177,7 @@ pub fn playlist_card(pl: &PlaylistItem, width: Pixels, cx: &mut App) -> AnyEleme
         .flex()
         .flex_col()
         .w(width)
-        .gap_3()
+        .gap_2()
         .cursor_pointer()
         .on_click(move |_, window, cx| {
             if has_text_selection(window, cx) {
@@ -1174,11 +1196,11 @@ pub fn playlist_card(pl: &PlaylistItem, width: Pixels, cx: &mut App) -> AnyEleme
                         .text_base()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text)
-                        .text_ellipsis().line_clamp(2)
+                        .text_ellipsis().line_clamp(if compact_cards { 1 } else { 2 })
                         .child(gpui_kit::base::SelectableText::new(SharedString::from(format!("pct-{}", pl.id)), pl.title.clone())),
                 )
                 .when_some(pl.channel_name.clone(), |d, c| d.child(div().text_sm().text_color(p.text2).truncate().child(c)))
-                .child(div().text_sm().text_color(p.text2).child(t("View full playlist"))),
+                .when(!compact_cards, |d| d.child(div().text_sm().text_color(p.text2).child(t("View full playlist")))),
         )
         .into_any_element()
 }

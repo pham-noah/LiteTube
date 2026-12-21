@@ -22,6 +22,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -69,7 +72,27 @@ class MainActivity : ComponentActivity(), ActivityHooks {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            StreamTubeRoot(container, this, links, openPlayer, openDownloads)
+            // Flow's app_lock_enabled: the device credential gates the first frame.
+            val lockEnabled = container.settings.current.appLockEnabled
+            val km = getSystemService(android.app.KeyguardManager::class.java)
+            val secure = km?.isDeviceSecure == true
+            var unlocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!(lockEnabled && secure)) }
+            if (unlocked) {
+                StreamTubeRoot(container, this, links, openPlayer, openDownloads)
+            } else {
+                val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+                ) { if (it.resultCode == RESULT_OK) unlocked = true }
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    km?.createConfirmDeviceCredentialIntent("Unlock LiteTube", "Confirm your screen lock to continue")?.let { launcher.launch(it) }
+                }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.material3.Text("LiteTube is locked")
+                    androidx.compose.material3.TextButton(onClick = {
+                        km?.createConfirmDeviceCredentialIntent("Unlock LiteTube", "Confirm your screen lock to continue")?.let { launcher.launch(it) }
+                    }) { androidx.compose.material3.Text("Unlock") }
+                }
+            }
         }
         container.player.player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -86,6 +109,12 @@ class MainActivity : ComponentActivity(), ActivityHooks {
         }
         val filter = IntentFilter(ACTION_PIP)
         ContextCompat.registerReceiver(this, pipReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Flow's resume_from_headphones: unplug pauses (remembered), replug resumes.
+        val audioFilter = IntentFilter().apply {
+            addAction(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            addAction(Intent.ACTION_HEADSET_PLUG)
+        }
+        ContextCompat.registerReceiver(this, audioReceiver, audioFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -181,7 +210,10 @@ class MainActivity : ComponentActivity(), ActivityHooks {
     private fun pipAllowed(): Boolean {
         val s = container.settings.current
         val st = container.player.state.value
-        return s.autoPip && st.current != null && !st.audioOnly && container.player.player.isPlaying &&
+        val mainOk = s.autoPip && st.current != null && !st.audioOnly && container.player.player.isPlaying
+        // Flow's shorts_pip_enabled: a playing Short may also enter PiP.
+        val shortsOk = s.shortsPipEnabled && container.shortsPipActive
+        return (mainOk || shortsOk) &&
             packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
 
@@ -193,7 +225,7 @@ class MainActivity : ComponentActivity(), ActivityHooks {
     }
 
     private fun pipParams(): PictureInPictureParams {
-        val ratio = container.player.state.value.aspectRatio.coerceIn(0.42f, 2.39f)
+        val ratio = if (container.shortsPipActive) 9f / 16f else container.player.state.value.aspectRatio.coerceIn(0.42f, 2.39f)
         val playing = container.player.player.isPlaying
         val b = PictureInPictureParams.Builder()
             .setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
@@ -245,6 +277,18 @@ class MainActivity : ComponentActivity(), ActivityHooks {
         updateKeepScreenOn()
     }
 
+    private val audioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY -> container.player.onAudioBecomingNoisy()
+                Intent.ACTION_HEADSET_PLUG -> {
+                    val connected = intent.getIntExtra("state", 0) == 1
+                    if (connected) container.player.onHeadphonesConnected()
+                }
+            }
+        }
+    }
+
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val m = container.player
@@ -284,6 +328,7 @@ class MainActivity : ComponentActivity(), ActivityHooks {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(pipReceiver) }
+        runCatching { unregisterReceiver(audioReceiver) }
         orientationListener?.disable()
         exitListener?.disable()
         controllerFuture?.let { MediaController.releaseFuture(it) }

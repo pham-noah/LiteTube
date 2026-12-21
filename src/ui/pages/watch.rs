@@ -731,7 +731,8 @@ impl WatchPage {
     fn set_timed(&mut self, on: bool, cx: &mut Context<Self>) {
         self.comment_timed = on;
         self.timed_shown = 0;
-        self.timed_ticker = on.then(|| {
+        let follow = crate::store::settings_snapshot().timed_comments_follow;
+        self.timed_ticker = (on && follow).then(|| {
             cx.spawn(async move |this, cx| loop {
                 cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
                 let alive = this.update(cx, |this, cx| {
@@ -883,6 +884,79 @@ impl WatchPage {
         let v_save = video_item.clone();
         let v_more = video_item.clone();
         let share_id = w.id.clone();
+        // Flow's watch_action_order: the pills in the user's order.
+        let show_share = !s.hidden_watch_actions.iter().any(|a| a == "share");
+        let show_download = !s.hidden_watch_actions.iter().any(|a| a == "download");
+        let show_save = !s.hidden_watch_actions.iter().any(|a| a == "save");
+        let share_pill: Option<AnyElement> = if show_share {
+            let share_id2 = share_id.clone();
+            let share_title = title.clone();
+            let sid_for_menu = share_id2.clone();
+            Some(pill("w-share", Some("share-2"), if s.watch_actions_icon_only { "" } else { "Share" }, cx).on_click(move |ev, window, cx| {
+                let s2 = store::settings_snapshot();
+                let link = if s2.share_without_text {
+                    format!("https://youtu.be/{share_id2}")
+                } else {
+                    format!("{} \u{2014} https://youtu.be/{share_id2}", share_title)
+                };
+                let link2 = if s2.shared_link_action == "youtube" {
+                    format!("https://www.youtube.com/watch?v={share_id2}")
+                } else {
+                    link.clone()
+                };
+                if s2.combine_share_actions {
+                    open_menu(ev.position(), vec![
+                        crate::ui::app::MenuItem::new("link", crate::i18n::t("Copy link"), move |_, cx| copy_to_clipboard(link2.clone(), cx)),
+                        crate::ui::app::MenuItem::new("globe", crate::i18n::t("Open on YouTube"), { let sid = sid_for_menu.clone(); move |_, _| { let _ = open::that(format!("https://www.youtube.com/watch?v={sid}")); } }),
+                    ], window, cx);
+                } else {
+                    copy_to_clipboard(link, cx);
+                }
+            }).into_any_element())
+        } else { None };
+        let download_pill: Option<AnyElement> = if show_download {
+            Some(pill(
+                "w-dl",
+                Some(if download_state == Some(true) { "check" } else { "download" }),
+                if s.watch_actions_icon_only { "" } else {
+                match download_state {
+                    Some(true) => "Downloaded",
+                    Some(false) => "Downloading\u{2026}",
+                    None => "Download",
+                } },
+                cx,
+            ).on_click(move |ev, window, cx| {
+                open_menu(ev.position(), download_menu_items(&v_dl, ev.position()), window, cx);
+            }).into_any_element())
+        } else { None };
+        let save_pill: Option<AnyElement> = if show_save {
+            Some(pill("w-save", Some("bookmark"), if s.watch_actions_icon_only { "" } else { "Save" }, cx).on_click(move |_, window, cx| {
+                crate::ui::app::open_save_dialog(v_save.clone(), window, cx)
+            }).into_any_element())
+        } else { None };
+        // Ordered pill list (extras in `watch_action_order` keep their listed place).
+        let mut ordered_pills: Vec<AnyElement> = Vec::new();
+        {
+            let mut share_pill = share_pill;
+            let mut download_pill = download_pill;
+            let mut save_pill = save_pill;
+            fn take_named(ordered: &mut Vec<AnyElement>, slot: &mut Option<AnyElement>) {
+                if let Some(e) = slot.take() { ordered.push(e); }
+            }
+            let mut seen = std::collections::HashSet::new();
+            for name in s.watch_action_order.iter().map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                if !seen.insert(name.to_string()) { continue; }
+                match name {
+                    "share" => take_named(&mut ordered_pills, &mut share_pill),
+                    "download" => take_named(&mut ordered_pills, &mut download_pill),
+                    "save" => take_named(&mut ordered_pills, &mut save_pill),
+                    _ => {}
+                }
+            }
+            take_named(&mut ordered_pills, &mut share_pill);
+            take_named(&mut ordered_pills, &mut download_pill);
+            take_named(&mut ordered_pills, &mut save_pill);
+        }
         let channel = w.channel.clone();
         let ch_menu = w.channel.clone();
         div()
@@ -890,7 +964,15 @@ impl WatchPage {
             .flex_col()
             .gap_3()
             .pt_3()
-            .child(selectable_text(SharedString::from(format!("watch-title-{}", w.id)), title).text_xl().font_weight(FontWeight::BOLD).text_color(p.text))
+            .when(s.video_hashtags_above_title, |d| {
+                let tags: Vec<String> = w.title.split_whitespace().filter(|t| t.starts_with('#') && t.len() > 1).map(|t| t.to_string()).collect();
+                if tags.is_empty() {
+                    d
+                } else {
+                    d.child(div().flex().flex_wrap().gap_2().child(selectable_text(SharedString::from(format!("watch-tags-{}", w.id)), tags.join(" ")).text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.accent)))
+                }
+            })
+            .child(selectable_text(SharedString::from(format!("watch-title-{}", w.id)), title.clone()).text_xl().font_weight(FontWeight::BOLD).text_color(p.text))
             .child(
                 div()
                     .flex()
@@ -1015,24 +1097,7 @@ impl WatchPage {
                                         d.child(div().mx_4().mt_1().h(px(2.)).rounded_full().bg(p.text3).child(div().h_full().w(relative(r)).bg(p.text)))
                                     }),
                             )
-                            .child(pill("w-share", Some("share-2"), "Share", cx).on_click(move |_, _, cx| {
-                                copy_to_clipboard(format!("https://youtu.be/{share_id}"), cx)
-                            }))
-                            .child(pill(
-                                "w-dl",
-                                Some(if download_state == Some(true) { "check" } else { "download" }),
-                                match download_state {
-                                    Some(true) => "Downloaded",
-                                    Some(false) => "Downloading…",
-                                    None => "Download",
-                                },
-                                cx,
-                            ).on_click(move |ev, window, cx| {
-                                open_menu(ev.position(), download_menu_items(&v_dl, ev.position()), window, cx);
-                            }))
-                            .child(pill("w-save", Some("bookmark"), "Save", cx).on_click(move |_, window, cx| {
-                                crate::ui::app::open_save_dialog(v_save.clone(), window, cx)
-                            }))
+                            .children(ordered_pills)
                             .child(
                                 pill("w-more", Some("ellipsis"), "", cx).w_9().px_0().justify_center().on_click(move |ev, window, cx| {
                                     open_menu(ev.position(), video_menu_items(&v_more), window, cx);

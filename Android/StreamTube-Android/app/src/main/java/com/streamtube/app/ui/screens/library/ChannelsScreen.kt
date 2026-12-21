@@ -2,6 +2,7 @@ package com.streamtube.app.ui.screens.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +62,10 @@ fun ChannelsScreen() {
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(0) }
     var sortMenu by remember { mutableStateOf(false) }
+    // Flow's subs groups: long-press a channel to set its group.
+    val settings = com.streamtube.app.ui.LocalSettings.current
+    var groupFor by remember { mutableStateOf<com.streamtube.app.data.db.Subscription?>(null) }
+    var newGroupName by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val sorts = listOf("A–Z", "Most recently subscribed", "Oldest first")
 
@@ -108,12 +116,20 @@ fun ChannelsScreen() {
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(shown, key = { it.channelUrl }) { s ->
                     Row(
-                        Modifier.fillMaxWidth().animateItem().clickable { actions.openChannel(s.channelUrl, s.name) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().animateItem().combinedClickable(
+                            onClick = { actions.openChannel(s.channelUrl, s.name) },
+                            onLongClick = { groupFor = s },
+                        ).padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Avatar(s.avatar, 44.dp)
                         Spacer(Modifier.width(14.dp))
-                        Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            settings.channelGroupOf(s.channelUrl)?.let { g ->
+                                Text(g, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
                         Spacer(Modifier.width(8.dp))
                         SubscribeButton(true, {
                             scope.launch { c.library.unsubscribe(s.channelUrl) }
@@ -125,5 +141,54 @@ fun ChannelsScreen() {
                 }
             }
         }
+    }
+    groupFor?.let { s ->
+        val current = settings.channelGroupOf(s.channelUrl)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { groupFor = null },
+            title = { Text(s.name) },
+            text = {
+                Column {
+                    Text("Group", style = MaterialTheme.typography.titleSmall)
+                    settings.channelGroupNames.forEach { g ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            val rest = settings.channelGroups.filter { it.substringBefore('|') != s.channelUrl }.toSet()
+                            scope.launch { c.settings.set(com.streamtube.app.data.prefs.K.channelGroups, rest + "${s.channelUrl}|$g") }
+                            groupFor = null
+                        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(current == g, null)
+                            Spacer(Modifier.width(8.dp)); Text(g)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().clickable {
+                        val rest = settings.channelGroups.filter { it.substringBefore('|') != s.channelUrl }.toSet()
+                        scope.launch { c.settings.set(com.streamtube.app.data.prefs.K.channelGroups, rest) }
+                        groupFor = null
+                    }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(current == null, null)
+                        Spacer(Modifier.width(8.dp)); Text("Ungrouped")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.text.BasicTextField(
+                            newGroupName, { newGroupName = it }, singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            val g = newGroupName.trim()
+                            if (g.isNotEmpty()) {
+                                val rest = settings.channelGroups.filter { it.substringBefore('|') != s.channelUrl }.toSet()
+                                scope.launch { c.settings.set(com.streamtube.app.data.prefs.K.channelGroups, rest + "${s.channelUrl}|$g") }
+                                newGroupName = ""
+                                groupFor = null
+                            }
+                        }) { Text("New group") }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { groupFor = null }) { Text("Cancel") } },
+        )
     }
 }

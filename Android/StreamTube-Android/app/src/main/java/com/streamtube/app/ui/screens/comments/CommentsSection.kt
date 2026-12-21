@@ -272,6 +272,14 @@ private fun TimedList(state: CommentsUi, progress: StateFlow<Progress>, row: Com
     val p by progress.collectAsState()
     val sec = p.positionMs / 1000
     val shown = remember(state.timed, sec) { state.timed.filter { it.first <= sec }.asReversed() }
+    // Flow's timed_comments_follow: keep the newest timed comment in view.
+    val followTop = shown.firstOrNull()?.second?.id
+    val followEnabled = com.streamtube.app.ui.LocalSettings.current.timedCommentsFollow
+    LaunchedEffect(followTop) {
+        if (followEnabled && shown.isNotEmpty()) {
+            listState.animateScrollToItem(1)
+        }
+    }
     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "timed-head") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -337,6 +345,7 @@ private fun CommentRow(c: WebComment, row: CommentRowActions, small: Boolean = f
     var disliked by remember(c.id) { mutableStateOf(false) }
     val actions = LocalActions.current
     val context = LocalContext.current
+    val cs = com.streamtube.app.ui.LocalSettings.current
     val mine = row.isMine(c)
     val channelUrl = c.authorChannelId?.let(Items::channelUrl)
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 2.dp)) {
@@ -361,11 +370,17 @@ private fun CommentRow(c: WebComment, row: CommentRowActions, small: Boolean = f
             if (c.text.isNotEmpty()) {
                 Text(
                     rememberRichText(c.text, false, row.onLink), style = MaterialTheme.typography.bodyMedium,
-                    maxLines = if (expanded) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.animateContentSize().clickable { expanded = !expanded },
+                    maxLines = if (expanded || !cs.commentsPreviewEnabled) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.animateContentSize().clickable(enabled = cs.commentsPreviewEnabled) { expanded = !expanded },
                 )
             }
-            c.image?.let { (url, ratio) ->
+            // Flow's comment_gifs_enabled / comment_gifs_wifi_only.
+            val showGif = cs.commentGifsEnabled && (!cs.commentGifsWifiOnly || run {
+                val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+                val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+                caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+            })
+            if (showGif) c.image?.let { (url, ratio) ->
                 Spacer(Modifier.height(6.dp))
                 // GIFs arrive as animated WebP; the app's image loader animates them.
                 AsyncImage(

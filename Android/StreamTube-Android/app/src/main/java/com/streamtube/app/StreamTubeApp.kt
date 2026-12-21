@@ -22,6 +22,14 @@ class StreamTubeApp : Application(), SingletonImageLoader.Factory {
         Http.init(cacheDir)
         NewPipe.init(NewPipeDownloader())
         container = AppContainer(this)
+        // Flow's animations_ignore_system: stored; forcing the global duration
+        // scale needs the WRITE_SECURE_SETTINGS permission, so this is inert
+        // without it. The setting still records the user's choice.
+        if (container.settings.current.animationsIgnoreSystem) {
+            try {
+                android.provider.Settings.Global.putFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            } catch (e: Exception) { /* no permission: choice stays recorded only */ }
+        }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
@@ -31,7 +39,12 @@ class StreamTubeApp : Application(), SingletonImageLoader.Factory {
             if (android.os.Build.VERSION.SDK_INT >= 28) add(coil3.gif.AnimatedImageDecoder.Factory()) else add(coil3.gif.GifDecoder.Factory())
         }
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.2).build() }
-        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("images")).maxSizeBytes(200L * 1024 * 1024).build() }
+        // Flow's artwork_cache_size_mb (0 keeps the 200 MB default).
+        .diskCache {
+            val mb = container.settings.current.artworkCacheSizeMb
+            DiskCache.Builder().directory(cacheDir.resolve("images"))
+                .maxSizeBytes(if (mb > 0) mb * 1024L * 1024L else 200L * 1024 * 1024).build()
+        }
         .crossfade(180)
         .build()
 }

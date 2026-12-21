@@ -50,7 +50,18 @@ object Format {
 
     fun position(ms: Long): String = duration((ms / 1000).coerceAtLeast(0)).ifEmpty { "0:00" }
 
-    fun uploadTime(res: Resources, epochMs: Long?, fallback: String?, now: Long = System.currentTimeMillis()): String? {
+    fun uploadTime(res: Resources, epochMs: Long?, fallback: String?, now: Long = System.currentTimeMillis()): String? = uploadTime(res, epochMs, fallback, now, "")
+
+    /** Flow's date_display_mode/date_format_style: "absolute" renders a date instead of a relative age. */
+    fun uploadTime(res: Resources, epochMs: Long?, fallback: String?, now: Long, dateMode: String, dateStyle: String = ""): String? {
+        // Flow's date_format_style: "compact" shortens the absolute date.
+        val effective = if (dateMode == "absolute") dateMode else dateStyle
+        if (effective == "absolute" && epochMs != null && epochMs > 0) {
+            return java.text.SimpleDateFormat("d MMM yyyy", res.configuration.locales[0]).format(java.util.Date(epochMs))
+        }
+        if (effective == "compact" && epochMs != null && epochMs > 0) {
+            return java.text.SimpleDateFormat("d MMM yy", res.configuration.locales[0]).format(java.util.Date(epochMs))
+        }
         val timestamp = epochMs?.takeIf { it > 0 }
         val age = J.relativeAge(fallback)
         // Items may derive the timestamp from the same label. Keep its precision while current,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.draggable
 import com.streamtube.app.data.Rating
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -44,6 +45,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -97,6 +101,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.streamtube.app.data.model.Comment
+import com.streamtube.app.data.model.PlaylistItem
 import com.streamtube.app.data.model.VideoDetails
 import com.streamtube.app.data.model.VideoItem
 import com.streamtube.app.player.PlayerManager
@@ -153,6 +158,8 @@ fun WatchDetails(
     onDownload: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Flow's player_scroll_away_enabled: 0..1 fraction of content scrolled (drives sheet collapse). */
+    onScrollAway: (Float) -> Unit = {},
 ) {
     val settings = LocalSettings.current
     val actions = LocalActions.current
@@ -172,11 +179,37 @@ fun WatchDetails(
     val commentsCtrl by vm.comments.collectAsState()
     val branding = rememberBranding(v)
     val listState = rememberLazyListState()
-    val related = remember(d) { d?.related?.filterIsInstance<VideoItem>().orEmpty() }
+    // Flow's player_scroll_away_enabled: report how far the details scrolled.
+    if (settings.playerScrollAwayEnabled) {
+        LaunchedEffect(listState) {
+            snapshotFlow {
+                val idx = listState.firstVisibleItemIndex
+                val off = listState.firstVisibleItemScrollOffset
+                if (idx == 0) off.toFloat() else 1000f + off
+            }.collect { onScrollAway(it) }
+        }
+    }
+    // Flow's show_related_collections: keep playlists/mixes among related when on.
+val relatedRaw = remember(d, settings.showRelatedCollections) {
+    val all = d?.related.orEmpty()
+    if (settings.showRelatedCollections) all else all.filterIsInstance<VideoItem>()
+}
+    // Flow's hide_watched_suggestions (Tier 1 hook on the related list).
+    val watchedProg by com.streamtube.app.ui.LocalContainer.current.library.progress.collectAsState(emptyMap())
+    val related = if (settings.hideWatched && watchedProg.isNotEmpty()) relatedRaw.filter { item ->
+    item !is com.streamtube.app.data.model.VideoItem || (watchedProg[item.id] ?: 0f) < settings.watchedThresholdPct.coerceIn(1, 100) / 100f
+} else relatedRaw
 
     LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "title") {
             Column(Modifier.fillMaxWidth().clickable { if (d != null) onPanel(WatchPanel.Description) }.padding(horizontal = 12.dp, vertical = 12.dp)) {
+                if (settings.videoHashtagsAboveTitle) {
+                    val tags = v.title.split(Regex("\\s+")).filter { it.startsWith("#") && it.length > 1 }
+                    if (tags.isNotEmpty()) {
+                        Text(tags.joinToString(" "), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
                 Text(
                     branding.title ?: v.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
                     fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -290,7 +323,15 @@ fun WatchDetails(
         }
         if (!settings.hideRelated && settings.showRelatedVideos) {
             if (d == null && state.error == null) items(3) { VideoCardSkeleton() }
-            items(related, key = { "r" + it.id }) { r -> VideoCard(r, Modifier.animateItem()) }
+            items(related, key = { "r" + it.key }) { r ->
+                // Flow's related_card_style: compact rows or full-width cards.
+                if (r is PlaylistItem) {
+                    com.streamtube.app.ui.components.PlaylistRow(r, Modifier.animateItem())
+                } else if (r is VideoItem) {
+                    if (settings.relatedCardStyle == "compact") VideoRow(r, Modifier.animateItem())
+                    else VideoCard(r, Modifier.animateItem())
+                }
+            }
         }
     }
 }
@@ -561,12 +602,39 @@ fun QueuePanel(manager: PlayerManager, state: PlayerState, onClose: () -> Unit) 
     PanelScaffold(state.queueTitle ?: "Queue", subtitle = "${state.queueIndex + 1} / ${state.queue.size}", onClose = onClose) {
         LazyColumn(state = rememberLazyListState(initialFirstVisibleItemIndex = (state.queueIndex - 1).coerceAtLeast(0)), contentPadding = PaddingValues(vertical = 8.dp)) {
             itemsIndexed(state.queue, key = { i, v -> "$i-${v.id}" }) { i, v ->
+                // Flow's queue_swipe_left/right_action: horizontal swipe runs the action.
+                val qSettings = com.streamtube.app.ui.LocalSettings.current
+                var qOffset by remember(v.id) { mutableFloatStateOf(0f) }
+                Box(
+                    Modifier.fillMaxWidth().graphicsLayer { translationX = qOffset }.pointerInput(i, qSettings.queueSwipeLeftAction, qSettings.queueSwipeRightAction) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                when {
+                                    qOffset < -240f && qSettings.queueSwipeLeftAction.isNotEmpty() -> when (qSettings.queueSwipeLeftAction) {
+                                        "remove" -> manager.removeFromQueue(i)
+                                        "move_to_end" -> manager.moveInQueue(i, state.queue.lastIndex)
+                                        "play_next" -> { manager.moveInQueue(i, state.queueIndex + 1); manager.playQueueIndex(state.queueIndex + 1) }
+                                    }
+                                    qOffset > 240f && qSettings.queueSwipeRightAction.isNotEmpty() -> when (qSettings.queueSwipeRightAction) {
+                                        "remove" -> manager.removeFromQueue(i)
+                                        "move_to_end" -> manager.moveInQueue(i, state.queue.lastIndex)
+                                        "play_next" -> { manager.moveInQueue(i, state.queueIndex + 1); manager.playQueueIndex(state.queueIndex + 1) }
+                                    }
+                                }
+                                qOffset = 0f
+                            },
+                            onDragCancel = { qOffset = 0f },
+                            onHorizontalDrag = { change, dx -> change.consume(); qOffset = (qOffset + dx).coerceIn(-size.width.toFloat(), size.width.toFloat()) },
+                        )
+                    }
+                ) {
                 VideoRow(
                     v, highlighted = i == state.queueIndex, onClick = { manager.playQueueIndex(i) },
                     leading = {
                         Text(if (i == state.queueIndex) "▶" else "${i + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.width(22.dp))
                     },
                 )
+                }
             }
         }
     }

@@ -14,6 +14,8 @@ class ContentFilter(
     private val watched: Set<String>,
     /** watched progress by video id (fraction 0..1); when given, `watched` ids are only "watched" at/above `watchedThresholdPct` */
     private val watchedProgress: Map<String, Float> = emptyMap(),
+    /** Flow's channel_watch_filter: when set, overrides `hideWatched` (channel pages). */
+    private val hideWatchedOverride: Boolean? = null,
 ) {
     private val keywords = settings.blockedKeywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
 
@@ -25,6 +27,8 @@ class ContentFilter(
 
     fun allowsVideo(v: VideoItem, allowShorts: Boolean = false): Boolean {
         if (v.channelUrl.isNotEmpty() && v.channelUrl in blockedChannels) return false
+        // Flow's ai_list_block_enabled: hide channels on the AI list.
+        if (settings.aiListBlockEnabled && settings.aiListAllowed.any { it == v.channelUrl || it == v.channelName }) return false
         if (v.id in settings.notInterested) return false
         if (!allowShorts && settings.hideShorts && v.isShort) return false
         if (settings.hideLive && v.isLive) return false
@@ -37,7 +41,7 @@ class ContentFilter(
         } else {
             v.id in watched
         }
-        if (settings.hideWatched && isWatched) return false
+        if ((hideWatchedOverride ?: settings.hideWatched) && isWatched) return false
         if (settings.hideWatchedShorts && v.isShort && isWatched) return false
         if (keywords.isNotEmpty()) {
             val t = v.title.lowercase()

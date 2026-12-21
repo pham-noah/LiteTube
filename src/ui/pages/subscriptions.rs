@@ -60,7 +60,12 @@ impl FeedPage {
             if m == 0 { 30 * 60 } else { (m as i64) * 60 }
         };
         let stale = s.feed.updated_at.map(|t| crate::api::json::now() - t > interval).unwrap_or(true);
-        if !crate::incognito::active() && (crate::api::auth::signed_in() || (stale && !store::subscriptions().is_empty())) {
+        // Flow's subs_refresh_when_opened / subs_refresh_on_startup.
+        if !crate::incognito::active()
+            && (crate::api::auth::signed_in()
+                || ((stale || store::settings_snapshot().subs_refresh_when_opened || store::settings_snapshot().subs_refresh_on_startup)
+                    && !store::subscriptions().is_empty()))
+        {
             s.refresh(cx);
         }
         s
@@ -305,6 +310,11 @@ impl Render for FeedPage {
             })));
         }
         bar = bar.child(div().w(px(1.)).h_6().bg(p.border).mx_2());
+        if s.subs_posts_chip {
+            bar = bar.child(chip("k-posts", t("Posts"), false, cx).on_click(cx.listener(|_, _, _, cx| {
+                toast(cx, t("Community posts aren't in this feed yet"));
+            })));
+        }
         for (k, l) in [(Kind::All, "All"), (Kind::Videos, "Videos"), (Kind::Shorts, "Shorts"), (Kind::Live, "Live")] {
             if k == Kind::Shorts && s.hide_shorts {
                 continue;
@@ -327,6 +337,7 @@ impl Render for FeedPage {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .when(s.subs_show_checked_video_count, |d| d.child(div().text_xs().text_color(p.text2).child(tf!("{0} videos", self.feed.videos.len()))))
                     .when_some(self.feed.updated_at.filter(|_| !self.refreshing), |d, t| d.child(div().text_xs().text_color(p.text2).child(tf!("Updated {0}", crate::api::json::relative_from_ts(t)))))
                     .when(self.refreshing, |d| d.child(div().text_xs().text_color(p.text2).child(if total == 0 { t("Refreshing…").to_string() } else { tf!("Refreshing {0}/{1}…", done, total) })))
                     .child(
@@ -346,6 +357,17 @@ impl Render for FeedPage {
         } else {
             std::collections::HashSet::new()
         };
+        // Flow's subs_sort_mode / subs_pinned_channels: pinned channels first.
+        let mut ordered: Vec<VideoItem> = videos.iter().cloned().collect();
+        if !s.subs_pinned_channels.is_empty() {
+            ordered.sort_by_key(|v| {
+                let p = v.channel_id.as_ref().map(|cid| s.subs_pinned_channels.iter().position(|x| x == cid).unwrap_or(usize::MAX)).unwrap_or(usize::MAX);
+                (p, std::cmp::Reverse(v.published_ts.unwrap_or(0)))
+            });
+        } else if s.subs_sort_mode == "name" {
+            ordered.sort_by(|a, b| a.channel_name.to_lowercase().cmp(&b.channel_name.to_lowercase()));
+        }
+        let videos: Arc<[VideoItem]> = Arc::from(ordered.into_boxed_slice());
         let filtered = videos.iter().enumerate()
             .filter(|(_, v)| !store::is_filtered(v, &s))
             .filter(|(_, v)| !(s.hide_watched_subscriptions && is_watched(&v.id, cx)))

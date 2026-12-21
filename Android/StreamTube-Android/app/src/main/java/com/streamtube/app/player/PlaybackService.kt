@@ -18,6 +18,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Flow's lock_screen_player: off = no media session published.
+        if (!(application as StreamTubeApp).container.settings.current.lockScreenPlayer) { stopSelf(); return }
         val manager = (application as StreamTubeApp).container.player
         val forwarding = QueuePlayer(manager.player, manager)
         val open = PendingIntent.getActivity(

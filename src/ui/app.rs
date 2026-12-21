@@ -2704,7 +2704,11 @@ impl AppView {
         crate::ui::image_cache::on_navigate(cx);
         self.drawer_open = false;
         if route == self.route {
-            // re-navigating to the same place refreshes it (like clicking Home again)
+            // re-navigating to the same place refreshes it (like clicking Home again);
+            // Flow's refresh_home_on_reselect gates that for Home.
+            if route == Route::Home && !store::settings_snapshot().refresh_home_on_reselect {
+                return;
+            }
             if !matches!(route, Route::Watch { .. }) {
                 crate::ui::slot::clear_slot(cx);
                 self.page = build_page(&route, window, cx);
@@ -5533,7 +5537,8 @@ impl Render for AppView {
             .flex_col()
             .bg(p.bg)
             .text_color(p.text)
-            .font_family(".SystemUIFont")
+            // Flow's app_font: a custom UI font family when set.
+            .font_family(if crate::store::settings_snapshot().app_font.trim().is_empty() { ".SystemUIFont".into() } else { crate::store::settings_snapshot().app_font.trim().to_string() })
             .capture_key_down(cx.listener(Self::capture_fullscreen_escape))
             .on_key_down(cx.listener(Self::on_key))
             .on_key_up(cx.listener(Self::on_key_up))

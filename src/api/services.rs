@@ -83,6 +83,20 @@ pub fn sponsor_segments(video_id: &str, server: &str, categories: &[String]) -> 
     Ok(out)
 }
 
+/// Submit a segment like SponsorBlock's own client (POST /api/segment):
+/// videoID, userID, segment [start, end], category, actionType.
+pub fn sponsor_submit(server: &str, video_id: &str, user_id: &str, start: f64, end: f64, category: &str) -> Result<Value> {
+    let url = format!("{}/api/segment", server.trim_end_matches('/'));
+    let body = serde_json::json!({
+        "videoID": video_id,
+        "userID": user_id,
+        "segment": [start, end],
+        "category": category,
+        "actionType": "skip",
+    });
+    http::post_json(&url, &body, &[])
+}
+
 pub fn sponsor_category_color(cat: &str) -> u32 {
     SB_CATEGORIES.iter().find(|c| c.0 == cat).map(|c| c.2).unwrap_or(0xaaaaaa)
 }

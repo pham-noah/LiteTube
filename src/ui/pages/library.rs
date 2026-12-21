@@ -718,7 +718,15 @@ impl Render for LibraryPage {
         let p = pal(cx);
         let width = content_width(cx);
         let (_, w) = grid_columns(width, 260.0, window.rem_size());
-        let pls = store::playlists();
+        let lib_s = store::settings_snapshot();
+        let hidden_sec = |n: &str| lib_s.hidden_library_sections.iter().any(|x| x == n);
+        let mut pls = store::playlists();
+        // Flow's playlist_list_order: order of the local playlists list.
+        match lib_s.playlist_list_order.as_str() {
+            "name" => pls.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+            "count" => pls.sort_by(|a, b| b.count.cmp(&a.count)),
+            _ => {}
+        }
         let mut cards: Vec<AnyElement> = pls
             .iter()
             .map(|pl| {
@@ -770,6 +778,31 @@ impl Render for LibraryPage {
                 })
                 .into_any_element(),
         );
+        // Flow's playlists_compact_layout: one row per playlist instead of cards.
+        let compact_rows: Vec<AnyElement> = pls
+            .iter()
+            .map(|pl| {
+                let id = pl.id;
+                div()
+                    .id(SharedString::from(format!("lpc-{id}")))
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .w_full()
+                    .cursor_pointer()
+                    .on_click(move |_, window, cx| navigate(Route::LocalPlaylist(id), window, cx))
+                    .child(playlist_thumb(pl.thumbnail.clone(), None, px(160.), px(90.), cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(div().text_base().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(if pl.protected { translate(&pl.name).to_string() } else { pl.name.clone() }))
+                            .child(div().text_xs().text_color(p.text2).child(tf!("{0} videos", pl.count))),
+                    )
+                    .into_any_element()
+            })
+            .collect();
         let saved = store::saved_playlists();
         let history: Vec<_> = store::history_list("", 12).into_iter().map(|h| h.video).collect();
         let (_, hw) = grid_columns(width, 220.0, window.rem_size());
@@ -781,7 +814,7 @@ impl Render for LibraryPage {
                 .px_6()
                 .pt_6()
                 .pb_24()
-                .when(!history.is_empty(), |d| {
+                .when(!history.is_empty() && !hidden_sec("history"), |d| {
                     d.child(
                         div()
                             .flex()
@@ -798,16 +831,18 @@ impl Render for LibraryPage {
                             .child(div().flex().gap_4().overflow_hidden().children(history.iter().take(6).map(|v| video_card(v, hw, true, cx)))),
                     )
                 })
-                .when_some(self.yt.as_ref().map(|l| match l {
+                .when_some(if hidden_sec("youtube") { None } else { self.yt.as_ref().map(|l| match l {
                     Load::Loading => spinner(cx).into_any_element(),
                     Load::Error(e) => div().text_sm().text_color(p.text2).child(tf!("Could not load your YouTube playlists: {0}", e)).into_any_element(),
                     Load::Ready(l) if l.is_empty() => div().text_sm().text_color(p.text2).child(translate("No playlists on your account yet")).into_any_element(),
                     Load::Ready(l) => grid(l.iter().map(|pl| playlist_card(pl, w, cx)).collect(), width).into_any_element(),
-                }), |d, body| {
+                }) }, |d, body| {
                     d.child(div().flex().flex_col().gap_4().child(section_title(translate("Your YouTube playlists"), cx)).child(body))
                 })
-                .child(div().flex().flex_col().gap_4().child(section_title(translate("On this computer"), cx)).child(grid(cards, width)))
-                .when(!saved.is_empty(), |d| {
+                .child(div().flex().flex_col().gap_4().child(section_title(translate("On this computer"), cx))
+                    .when(lib_s.playlists_compact_layout, |d| d.children(compact_rows))
+                    .when(!lib_s.playlists_compact_layout, |d| d.child(grid(cards, width))))
+                .when(!saved.is_empty() && !hidden_sec("saved"), |d| {
                     d.child(
                         div()
                             .flex()

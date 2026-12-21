@@ -62,6 +62,24 @@ impl ShortsPage {
         let playback = player(cx);
         let sub = cx.subscribe(&playback, |this: &mut Self, pl, ev: &PlayerEvent, cx| {
             if matches!(ev, PlayerEvent::Loaded) {
+                // Flow's shorts_playback_speed / shorts_captions / shorts_playback_mode.
+                let ss = store::settings_snapshot();
+                if ss.shorts_playback_speed > 0.0 {
+                    pl.update(cx, |p, _| p.set_speed(ss.shorts_playback_speed));
+                }
+                if ss.shorts_captions {
+                    // Flow's shorts_captions: captions on for Shorts.
+                    pl.update(cx, |p, cx| {
+                        if !store::settings_snapshot().captions_enabled {
+                            p.toggle_captions(cx);
+                        }
+                    });
+                }
+                match ss.shorts_playback_mode.as_str() {
+                    "loop" => pl.update(cx, |p, _| p.set_loop(true)),
+                    "pause" => pl.update(cx, |p, _| p.set_loop(false)),
+                    _ => {}
+                }
                 if let Some(short) = this.list.get_mut(this.idx) {
                     if let Some(video) = pl.read(cx).video.as_ref().filter(|v| v.id == short.id).cloned() {
                         if short.title.trim().is_empty() && !video.title.trim().is_empty() {

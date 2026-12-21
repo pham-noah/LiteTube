@@ -2,6 +2,7 @@ package com.streamtube.app.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,8 +27,10 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -76,6 +79,7 @@ internal fun VideoMenuSheet(
 ) {
     val c = LocalContainer.current
     val actions = LocalActions.current
+    val menuSettings = com.streamtube.app.ui.LocalSettings.current
     // Actions run on the app scope (c.scope): each item closes the menu, which would cancel a scope of its own first.
     val resources = LocalResources.current
     val playing = c.player.state.collectAsState().value.current != null
@@ -128,8 +132,17 @@ internal fun VideoMenuSheet(
                     onClick = { toggle(); onDismiss() },
                 )
             }
-            MenuItem(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save to playlist") { onDismiss(); onSave() }
-            if (!video.isLive) MenuItem(Icons.Outlined.Download, "Download") { onDismiss(); onDownload() }
+            if (menuSettings.videoCardActionsEnabled) {
+                MenuItem(Icons.AutoMirrored.Outlined.PlaylistAdd, "Save to playlist") { onDismiss(); onSave() }
+                if (!video.isLive) MenuItem(Icons.Outlined.Download, "Download") { onDismiss(); onDownload() }
+            }
+            if (menuSettings.videoCardMarkWatchedEnabled) {
+                MenuItem(Icons.Outlined.Visibility, "Mark as watched") {
+                    c.scope.launch { c.library.markWatched(video) }
+                    actions.toast("Marked as watched")
+                    onDismiss()
+                }
+            }
             MenuItem(Icons.Outlined.Share, "Share") { actions.share(video.title, video.url); onDismiss() }
             if (!fromHistory) MenuItem(Icons.Outlined.NotInterested, "Not interested") {
                 val id = video.id
@@ -267,6 +280,38 @@ fun DownloadDialog(video: VideoItem, onDismiss: () -> Unit) {
     var quality by remember { mutableIntStateOf(s.dlQuality) }
     var audio by remember { mutableStateOf(s.dlAudioOnly) }
     var subs by remember { mutableStateOf(s.downloadAskEveryTime) }
+    fun startDownload() {
+        c.scope.launch { c.downloads.enqueue(video, audio, quality, includeSubs = if (s.downloadAskEveryTime) subs else s.downloadSubtitleFile) }
+        actions.toast("Download started", "View") { actions.openDownloads() }
+        onDismiss()
+    }
+    // Flow's download_dialog_style: "menu" = bottom sheet list instead of a dialog.
+    if (s.downloadDialogStyle != "dialog") {
+        ModalBottomSheet(onDismissRequest = onDismiss) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().clickable { audio = !audio }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Audio only (M4A)", modifier = Modifier.weight(1f))
+                    Switch(audio, { audio = it })
+                }
+                if (!audio) qualities.forEach { q ->
+                    Row(Modifier.fillMaxWidth().clickable { quality = q }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(quality == q, { quality = q })
+                        Text(if (q >= 2160) "${q}p (4K)" else "${q}p")
+                    }
+                }
+                if (s.downloadAskEveryTime) Row(Modifier.fillMaxWidth().clickable { subs = !subs }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Also download subtitles", modifier = Modifier.weight(1f))
+                    Switch(subs, { subs = it })
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { startDownload() }, modifier = Modifier.fillMaxWidth()) { Text("Download") }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Download") },
@@ -294,12 +339,8 @@ fun DownloadDialog(video: VideoItem, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                // The app scope: closing the dialog would cancel a scope of its own before the download is queued.
-                c.scope.launch { c.downloads.enqueue(video, audio, quality, includeSubs = if (s.downloadAskEveryTime) subs else s.downloadSubtitleFile) }
-                actions.toast("Download started", "View") { actions.openDownloads() }
-                onDismiss()
-            }) { Text("Download") }
+            // The app scope: closing the dialog would cancel a scope of its own before the download is queued.
+            TextButton(onClick = { startDownload() }) { Text("Download") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

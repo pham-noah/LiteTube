@@ -84,6 +84,23 @@ impl Render for DownloadsPage {
             list = list.child(empty_state("download", "No downloads yet", "", cx));
         }
         let dir2 = dir.clone();
+        // Flow's downloads_storage_card: total size of finished downloads.
+        let store_s = store::settings_snapshot();
+        let total_bytes: u64 = if store_s.downloads_storage_card {
+            jobs.iter().filter_map(|j| match &j.status {
+                JobStatus::Done(path) => std::fs::metadata(path).ok().map(|m| m.len()),
+                _ => None,
+            }).sum()
+        } else { 0 };
+        let total_text = if store_s.downloads_storage_card {
+            if total_bytes >= 1_073_741_824 {
+                format!("{:.1} GB", total_bytes as f64 / 1_073_741_824.0)
+            } else if total_bytes >= 1_048_576 {
+                format!("{:.0} MB", total_bytes as f64 / 1_048_576.0)
+            } else {
+                format!("{:.0} KB", total_bytes as f64 / 1024.0)
+            }
+        } else { String::new() };
         page_scroll("dl-scroll", &self.scroll).child(
             div().flex().justify_center().px_6().pt_6().pb_24().child(
                 div()
@@ -125,6 +142,7 @@ impl Render for DownloadsPage {
                                     })),
                             ),
                     )
+                    .when(store_s.downloads_storage_card, |d| d.child(div().mb_3().px_4().py_3().rounded_lg().bg(p.surface).child(div().text_sm().text_color(p.text2).child(tf!("Downloads take up {0}", total_text)))))
                     .child(selectable_text("dl-dir-info", tf!("Saving to {0}. Engine {1}", dir, if ytdlp { t("yt-dlp (all qualities, SponsorBlock chapters)") } else { t("built-in (combined 360p/720p or audio only). Install yt-dlp for more") })).text_sm().text_color(p.text2))
                     .child(list),
             ),

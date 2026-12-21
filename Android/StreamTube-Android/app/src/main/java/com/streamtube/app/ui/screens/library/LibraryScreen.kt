@@ -81,6 +81,14 @@ fun LibraryScreen(repository: AccountRepository = LocalContainer.current.account
     val settings = LocalSettings.current
     val history by c.library.history.collectAsState(null)
     val playlists by c.library.playlists.collectAsState(emptyList())
+    // Flow's playlist_list_order sorts the Library playlist row.
+    val orderedPlaylists = remember(playlists, settings.playlistListOrder) {
+        when (settings.playlistListOrder) {
+            "name" -> playlists.sortedBy { it.name.lowercase() }
+            "count" -> playlists.sortedByDescending { it.count }
+            else -> playlists
+        }
+    }
     val saved by c.library.savedPlaylists.collectAsState(emptyList())
     val progress by c.library.progress.collectAsState(emptyMap())
     val downloads by c.downloads.downloads.collectAsState(emptyList())
@@ -155,7 +163,7 @@ fun LibraryScreen(repository: AccountRepository = LocalContainer.current.account
             }
             item(key = "playlists") {
                 LazyRow(state = playlistRow, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(playlists, key = { "l" + it.id }) { p ->
+                    items(orderedPlaylists, key = { "l" + it.id }) { p ->
                         if (account != null && p.id == AppDatabase.WATCH_LATER) {
                             PlaylistTile(
                                 title = stringResource(R.string.watch_later),

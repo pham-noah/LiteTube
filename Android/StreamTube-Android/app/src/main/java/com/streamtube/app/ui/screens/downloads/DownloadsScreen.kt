@@ -109,6 +109,10 @@ fun DownloadsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar("Downloads", list?.let { l -> l.count { it.status == DownloadEntity.DONE }.takeIf { it > 0 }?.let { "$it downloaded • ${Format.bytes(l.filter { d -> d.status == DownloadEntity.DONE }.sumOf { d -> d.totalBytes })}" } })
+        if (dlSettings.downloadsStorageCard) {
+            val total = list.orEmpty().filter { it.status == DownloadEntity.DONE }.sumOf { it.totalBytes }
+            Text("Downloads take up ${Format.bytes(total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        }
         val all = list
         if (all != null && all.isNotEmpty()) ChipRow(listOf("All", "Videos", "Audio"), chip, { chip = it }, Modifier.padding(bottom = 6.dp))
         val shown = remember(all, chip) {

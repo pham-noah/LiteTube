@@ -26,6 +26,9 @@ class LibraryRepository(private val db: AppDatabase, private val settings: Setti
 
     suspend fun recordWatch(v: VideoItem) {
         if (!settings.current.saveWatchHistory) return
+        // Flow's Deep Flow: learning paused unless history-saving was kept on.
+        val s = settings.current
+        if (s.isDeepFlowActive() && !s.deepFlowSaveHistory) return
         val old = db.history().get(v.id)
         db.history().upsert(
             HistoryEntry(
@@ -34,6 +37,12 @@ class LibraryRepository(private val db: AppDatabase, private val settings: Setti
                 positionMs = old?.positionMs ?: 0, watchCount = (old?.watchCount ?: 0) + 1, isShort = v.isShort,
             )
         )
+    }
+
+    /** Flow's video_card_mark_watched: record the watch and jump progress to the end. */
+    suspend fun markWatched(v: VideoItem) {
+        recordWatch(v)
+        if (v.durationSec > 0) savePosition(v.id, v.durationSec * 1000L)
     }
 
     suspend fun savePosition(videoId: String, positionMs: Long) {
@@ -107,7 +116,15 @@ class LibraryRepository(private val db: AppDatabase, private val settings: Setti
     suspend fun createPlaylist(name: String): Long = db.playlists().insert(PlaylistEntity(name = name.trim()))
     suspend fun renamePlaylist(id: Long, name: String) = db.playlists().rename(id, name.trim())
     suspend fun deletePlaylist(id: Long) { db.playlists().clearVideos(id); db.playlists().delete(id) }
-    suspend fun addToPlaylist(pid: Long, v: VideoItem) = db.playlists().add(pid, v)
+    /** Set by the container: (playlistId, video) — downloads additions to playlists that already have downloads. */
+    var onPlaylistAddition: (suspend (Long, VideoItem) -> Unit)? = null
+
+    suspend fun addToPlaylist(pid: Long, v: VideoItem) {
+        db.playlists().add(pid, v)
+        // Flow's auto_download_playlist_additions: new items in a downloaded playlist save offline too.
+        val cb = onPlaylistAddition
+        if (cb != null && settings.current.autoDownloadPlaylistAdditions) runCatching { cb(pid, v) }
+    }
     suspend fun removeFromPlaylist(pid: Long, videoId: String) = db.playlists().removeVideo(pid, videoId)
     suspend fun reorderPlaylist(pid: Long, ids: List<String>) = db.playlists().reorder(pid, ids)
 

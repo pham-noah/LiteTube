@@ -1063,6 +1063,10 @@ impl Player {
             self.sleep_tick = None;
             self.finish_playback_history();
             self.set_paused(true, cx);
+            // Flow's sleep_timer_close_app_on_expiry.
+            if store::settings_snapshot().sleep_timer_close_app_on_expiry {
+                cx.quit();
+            }
             cx.notify();
             return;
         }
@@ -1778,10 +1782,12 @@ impl Player {
         } else {
             self.quality
         };
+        // Flow's fallback_video_codec: when set, it replaces the codec preference.
+        let codec_pref = if s.fallback_video_codec.trim().is_empty() { s.codec_pref.clone() } else { s.fallback_video_codec.clone() };
         let selection = streams::playback_stream(
             &info,
             quality,
-            &s.codec_pref,
+            &codec_pref,
             self.audio_track.as_deref(),
             self.audio_only,
             self.recovering_picture,
@@ -1896,12 +1902,26 @@ impl Player {
         mpv.set("sub-hinting", "light");
         mpv.set("sub-visibility", "no");
         mpv.set("sub-margin-y", &self.caption_margin.get().to_string());
+        // Flow's subtitle_border_color / subtitle_window_color /
+        // subtitle_fullscreen_bottom_padding (+ vertical variant).
+        if !s.subtitle_border_color.trim().is_empty() {
+            mpv.set("sub-border-color", &s.subtitle_border_color);
+        }
+        if !s.subtitle_window_color.trim().is_empty() {
+            mpv.set("sub-back-color", &s.subtitle_window_color);
+        }
+        let fs_pad = if s.subtitle_fullscreen_bottom_padding > 0 { s.subtitle_fullscreen_bottom_padding } else { s.subtitle_vertical_fullscreen_bottom_padding };
+        if fs_pad > 0 {
+            mpv.set("sub-margin-y", &fs_pad.to_string());
+        }
         self.apply_caption_align(&s.caption_align);
         mpv.set("sub-color", &mpv_color(s.caption_color, s.caption_opacity));
         if s.caption_background {
             mpv.set("sub-border-style", "background-box");
             mpv.set("sub-back-color", &mpv_color(s.caption_bg_color, s.caption_bg_opacity));
-            mpv.set("sub-border-size", "2");
+            // Flow's subtitle_border_width; 0 keeps the long-standing 2.
+            let border_size = if s.subtitle_border_width > 0 { s.subtitle_border_width.to_string() } else { "2".to_string() };
+            mpv.set("sub-border-size", &border_size);
             mpv.set("sub-shadow-offset", "0");
         } else {
             mpv.set("sub-border-style", "outline-and-shadow");
@@ -2245,6 +2265,9 @@ impl Player {
             let _ = this.update(cx, |p, cx| {
                 if p.sleep_after_current {
                     p.set_paused(true, cx);
+                    if store::settings_snapshot().sleep_timer_close_app_on_expiry {
+                        cx.quit();
+                    }
                 }
             });
         }));

@@ -23,6 +23,19 @@ object NetworkOptions {
     @Volatile var proxyType: String = "none" // none | http | socks
     @Volatile var proxyHost: String = ""
     @Volatile var proxyPort: Int = 0
+    /** Flow's proxy credentials, answered to proxy auth challenges. */
+    @Volatile var proxyUsername: String = ""
+    @Volatile var proxyPassword: String = ""
+}
+
+/** Answers proxy auth challenges with the configured credentials (Flow). */
+private object ProxyAuthenticator : okhttp3.Authenticator {
+    override fun authenticate(route: okhttp3.Route?, response: okhttp3.Response): okhttp3.Request? {
+        val user = NetworkOptions.proxyUsername
+        if (user.isBlank()) return null
+        val creds = okhttp3.Credentials.basic(user, NetworkOptions.proxyPassword)
+        return response.request.newBuilder().header("Proxy-Authorization", creds).build()
+    }
 }
 
 private object SettingsDns : Dns {
@@ -65,6 +78,7 @@ object Http {
         OkHttpClient.Builder()
             .dns(SettingsDns)
             .proxySelector(SettingsProxySelector)
+            .proxyAuthenticator(ProxyAuthenticator)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)

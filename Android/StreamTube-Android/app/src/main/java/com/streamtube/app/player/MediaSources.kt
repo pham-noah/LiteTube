@@ -30,7 +30,7 @@ object MediaSources {
         .setMediaType(if (d.isLive) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_VIDEO)
         .build()
 
-    fun build(d: VideoDetails, audioOnly: Boolean): MediaSource {
+    fun build(d: VideoDetails, audioOnly: Boolean, maxHeight: Int = 0): MediaSource {
         val base = MediaItem.Builder().setMediaId(d.id).setMediaMetadata(metadata(d))
 
         if (d.isLive) {
@@ -45,7 +45,7 @@ object MediaSources {
         val video = if (audioOnly) emptyList() else d.videoStreams.filter { it.hasIndex }
         val audio = d.audioStreams.filter { it.hasIndex }
         if (audio.isNotEmpty() && (audioOnly || video.isNotEmpty())) {
-            val mpd = DashManifest.build(d.durationSec, video, audio, d.captions)
+            val mpd = DashManifest.build(d.durationSec, video, audio, d.captions, maxHeight)
             val uri = Uri.parse("https://www.youtube.com/watch?v=${d.id}")
             val manifest = DashManifestParser().parse(uri, ByteArrayInputStream(mpd.toByteArray()))
             val item = base.setUri(uri).setMimeType(MimeTypes.APPLICATION_MPD).build()

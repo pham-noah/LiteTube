@@ -206,7 +206,11 @@ class PlayerManager(
                     }
                     pausedAtMs = 0L
                     startTicker()
-                } else { pausedAtMs = System.currentTimeMillis(); savePosition() }
+                } else {
+                    pausedAtMs = System.currentTimeMillis(); savePosition()
+                    // A noisy pause keeps playWhenReady true (the user didn't pause).
+                    if (player.playWhenReady && settings.current.resumeFromHeadphones) pausedForNoisy = true
+                }
                 // A pause by the user (not buffering or the end) goes to the account's history at once.
                 if (!isPlaying && player.playbackState == Player.STATE_READY && !player.playWhenReady) {
                     reporter?.progress(seconds(player.currentPosition), playing = false)
@@ -618,7 +622,14 @@ class PlayerManager(
         savePosition(finished = true)
         finishReport()
         val s = _state.value
-        if (s.sleepAtEnd) { _state.update { it.copy(sleepAtEnd = false) }; return }
+        if (s.sleepAtEnd) {
+            _state.update { it.copy(sleepAtEnd = false) }
+            // Flow's sleep_timer_close_app_on_expiry.
+            if (settings.current.sleepTimerCloseAppOnExpiry) {
+                (context as? android.app.Activity)?.finish()
+            }
+            return
+        }
         if (s.loop) return
         // Flow's `remove_watched_from_watch_later`: a finished video leaves the
         // local Watch later list (queue playback counts as finished too).
@@ -686,6 +697,40 @@ class PlayerManager(
         _state.update { it.copy(sleepAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0, sleepAtEnd = minutes == -1) }
         if (minutes != 0) startTicker()
     }
+
+    /**
+     * Flow's play_during_calls / resume_from_headphones, applied live:
+     * - playDuringCalls on: ExoPlayer stops ducking/pausing for calls.
+     * - resumeFromHeadphones on: becoming-noisy pauses remember they were
+     *   headphone pauses, and a new output resumes them (see
+     *   [onHeadphonesConnected], called from the app's audio receiver).
+     */
+    fun applyCallAndHeadphoneSettings() {
+        val s = settings.current
+        player.setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            !s.playDuringCalls,
+        )
+        player.setHandleAudioBecomingNoisy(!s.resumeFromHeadphones)
+    }
+
+    /** Headphones (re)connected: resume a pause the noisy handler caused. */
+    fun onHeadphonesConnected() {
+        if (settings.current.resumeFromHeadphones && pausedForNoisy && _state.value.current != null) {
+            pausedForNoisy = false
+            player.play()
+        }
+    }
+
+    /** Audio output lost (headphones unplugged): pause like a noisy event, remembered for resume. */
+    fun onAudioBecomingNoisy() {
+        if (player.isPlaying) {
+            pausedForNoisy = settings.current.resumeFromHeadphones
+            player.pause()
+        }
+    }
+
+    private var pausedForNoisy: Boolean = false
 
     fun stop() {
         cancelAutoplay()
@@ -812,7 +857,10 @@ class PlayerManager(
     private fun isMetered(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        // Flow's metered_wifi_as_mobile: with it off, metered Wi-Fi counts as Wi-Fi.
+        if (metered && !settings.current.meteredWifiAsMobile && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return false
+        return metered
     }
 
     /** Applies codec, audio-language and caption preferences from Settings to the selector. */
@@ -826,7 +874,9 @@ class PlayerManager(
         //   per-video loudness value in the model and ExoPlayer's audio sink
         //   is not customised in this app, so these take effect with an audio
         //   processor chain; the toggles are wired and persisted now.
-        val mimes = when (s.preferredCodec) {
+        // Flow's fallback_video_codec: used when the primary codec preference is Auto.
+        val codecPref = s.preferredCodec.ifBlank { s.fallbackVideoCodec }
+        val mimes = when (codecPref) {
             "av1" -> arrayOf(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
             "vp9" -> arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
             "h264" -> arrayOf(MimeTypes.VIDEO_H264)
@@ -1026,6 +1076,10 @@ class PlayerManager(
                 }
                 if (st.sleepAt in 1..System.currentTimeMillis()) {
                     player.pause()
+                    // Flow's sleep_timer_close_app_on_expiry.
+                    if (settings.current.sleepTimerCloseAppOnExpiry) {
+                        (context as? android.app.Activity)?.finish()
+                    }
                     _state.update { it.copy(sleepAt = 0) }
                     _events.tryEmit(PlayerEvent.Message("Sleep timer: playback paused"))
                 }

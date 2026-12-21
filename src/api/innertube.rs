@@ -321,7 +321,17 @@ fn parse_video_renderer(r: &Value) -> Option<VideoItem> {
 }
 
 pub fn default_thumb(id: &str) -> String {
-    format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")
+    // Flow's thumbnail_quality_*: pick the YouTube still to match.
+    let snap = crate::store::settings_snapshot();
+    // Desktop is treated as Wi-Fi; the cellular setting is the fallback.
+    let q = if snap.thumbnail_quality_wifi.trim().is_empty() { snap.thumbnail_quality_cellular.clone() } else { snap.thumbnail_quality_wifi.clone() };
+    let name = match q.as_str() {
+        "high" => "maxresdefault",
+        "low" => "default",
+        "medium" => "mqdefault",
+        _ => "hqdefault",
+    };
+    format!("https://i.ytimg.com/vi/{id}/{name}.jpg")
 }
 
 fn parse_reel_item(r: &Value) -> Option<VideoItem> {

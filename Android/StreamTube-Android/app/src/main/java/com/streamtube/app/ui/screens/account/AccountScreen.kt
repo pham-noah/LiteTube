@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamtube.app.data.account.AccountInfo
+import com.streamtube.app.data.account.Channel
 import com.streamtube.app.data.account.DeviceCode
 import com.streamtube.app.data.account.PollResult
 import com.streamtube.app.ui.LocalActions
@@ -284,6 +285,7 @@ private fun SignedIn(
             if (tv != null) "Connected · likes, subscriptions and your home feed" else "Optional · used for your home feed and likes",
             action = if (tv != null) "Sign out" else if (busy) "…" else "Add", onAction = if (tv != null) onSignOutTv else onCode,
         )
+        if (web != null) ChannelSwitcher()
         SessionRow(Icons.Outlined.CloudSync, "Sync account", "Bring in subscriptions, watch history and searches", action = "Sync", onAction = onImport)
         Spacer(Modifier.height(12.dp))
         Box(Modifier.padding(horizontal = 20.dp)) { PrivacyNote() }
@@ -307,3 +309,70 @@ private fun SessionRow(icon: ImageVector, title: String, summary: String, action
     }
 }
 
+/** youtube.com's channel switcher (PR #569, desktop parity): lists every channel the
+ *  Google session can act as; tapping one acts as it without signing in again. */
+@Composable
+private fun ChannelSwitcher() {
+    val c = LocalContainer.current
+    val actions = LocalActions.current
+    val scope = rememberCoroutineScope()
+    val channels by c.account.channelList.collectAsState()
+    val currentPageId = c.account.currentChannelPageId()
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun load() {
+        if (loading) return
+        loading = true
+        scope.launch {
+            try {
+                val list = c.account.channels()
+                if (list.size <= 1) error = "This account has only one channel."
+            } catch (e: Exception) { error = describe(e) }
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { load() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text("Channels this session can act as", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        when {
+            loading && channels.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Listing your channels…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            channels.size <= 1 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(error ?: "Only one channel.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = { error = null; load() }) { Text("Refresh") }
+            }
+            else -> channels.forEach { ch ->
+                val active = ch.pageId == currentPageId
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = !loading && !active) {
+                        loading = true
+                        scope.launch {
+                            try {
+                                val name = c.account.switchChannel(ch)
+                                actions.toast("Now acting as $name")
+                            } catch (e: Exception) { actions.toast(describe(e)) }
+                            loading = false
+                        }
+                    }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(ch.avatar, 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(ch.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        ch.handle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                    }
+                    if (active) Text("Active", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        error?.takeIf { channels.size > 1 }?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
+}

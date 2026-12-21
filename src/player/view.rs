@@ -491,7 +491,10 @@ impl PlayerView {
     }
 
     fn controls_visible(&self, paused: bool) -> bool {
-        paused || self.menu.is_some() || self.drag_seek.is_some() || Instant::now() < self.show_until
+        // Flow's controls_show_delay_ms: controls linger that long after the
+        // last activity (show_until already carries the base timeout).
+        let extra = crate::store::settings_snapshot().controls_show_delay_ms.max(0) as u64;
+        paused || self.menu.is_some() || self.drag_seek.is_some() || Instant::now() < self.show_until + std::time::Duration::from_millis(extra)
     }
 
     /// Closes the gear menu if it is open (Esc closes it before leaving the page).
@@ -611,7 +614,9 @@ impl Render for PlayerView {
         let video = pl.video.clone();
         let mpv = pl.mpv();
         let vsize = pl.video_size;
-        let show = self.controls_visible(paused) || mini && self.hovering;
+        let show = self.controls_visible(paused) || mini && self.hovering
+            // Flow's show_controls_while_loading.
+            || crate::store::settings_snapshot().show_controls_while_loading && loading;
         // like youtube.com, captions move up over the controls while they show
         // and back down when they hide
         let caption_margin = {
@@ -631,6 +636,7 @@ impl Render for PlayerView {
         let settings = store::settings_snapshot();
         let full_resolution = settings.full_resolution;
         let aspect = aspect::Mode::parse(&settings.aspect_mode);
+        let aspect = if ui.fullscreen && settings.fullscreen_zoom_to_fill && aspect == aspect::Mode::Original { aspect::Mode::Fill } else { aspect };
         let full_height = settings.theater_mode
             && settings.theater_full_height
             && !ui.fullscreen
@@ -869,6 +875,10 @@ impl Render for PlayerView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                    // Flow's seek_bar_drag: off = no drag scrubbing from the bar.
+                    if !store::settings_snapshot().seek_bar_drag {
+                        return;
+                    }
                     if this.drag_seek.is_some() || !Self::over_seek_bar(this.seek_bounds.get(), ev.position) {
                         return;
                     }
@@ -1197,7 +1207,11 @@ impl Render for PlayerView {
                     let bg_g = ((s.caption_bg_color >> 8) & 0xFF) as f32 / 255.0;
                     let bg_b = (s.caption_bg_color & 0xFF) as f32 / 255.0;
                     let bg_color = gpui::Rgba { r: bg_r, g: bg_g, b: bg_b, a: bg_alpha };
-                    stack = stack.px_3().py_1().rounded_md().bg(bg_color).child(
+                    let radius = match s.subtitle_box_shape.as_str() {
+                        "square" => px(0.),
+                        _ => if s.subtitle_corner_radius > 0 { px(s.subtitle_corner_radius as f32) } else { px(6.0) },
+                    };
+                    stack = stack.px_3().py_1().rounded(radius).bg(bg_color).child(
                         div()
                             .relative()
                             .w_full()
@@ -2762,6 +2776,10 @@ impl PlayerView {
                         MouseButton::Left,
                         cx.listener(|this, ev: &MouseDownEvent, _, cx| {
                             cx.stop_propagation();
+                            // Flow's seek_bar_drag: off = the bar click still seeks on release.
+                            if !store::settings_snapshot().seek_bar_drag {
+                                return;
+                            }
                             let f = Self::frac_in(this.seek_bounds.get(), ev.position.x);
                             this.drag_seek = Some(f);
                             this.hover_frac = Some(f);
@@ -3005,7 +3023,24 @@ impl PlayerView {
                     })
                     .child(row("m-c".into(), Some("captions"), translate("Subtitles/CC").into(), Some(caption), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Captions); cx.notify() })))
                     .child(row("m-s".into(), Some("gauge"), translate("Playback speed").into(), Some(speed_label(speed)), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Speed); cx.notify() })))
-                    .child(row("m-q".into(), Some("sliders-horizontal"), translate("Quality").into(), Some(q), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Quality); cx.notify() })));
+                    .child(row("m-q".into(), Some("sliders-horizontal"), translate("Quality").into(), Some(q), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Quality); cx.notify() })))
+                    .when(crate::store::settings_snapshot().sb_submit_enabled && !pl.segments.is_empty(), |d| d.child(row("m-sb-submit".into(), Some("flag"), translate("Submit last segment…").into(), None, false).on_click(cx.listener(|t, _, _, cx| {
+                        let s = crate::store::settings_snapshot();
+                        if let Some(seg) = t.player.read(cx).segments.last().cloned() {
+                            let vid = t.player.read(cx).video.as_ref().map(|v| v.id.clone()).unwrap_or_default();
+                            let server = s.sponsorblock_server.clone();
+                            let user = s.sb_user_id.clone();
+                            cx.spawn(async move |this, cx| {
+                                let _ = crate::api::services::sponsor_submit(&server, &vid, &user, seg.start, seg.end, &seg.category);
+                                let _ = this.update(cx, |view, cx| {
+                                    crate::ui::toast(cx, translate("Segment submitted"));
+                                    cx.notify();
+                                });
+                            }).detach();
+                        }
+                        t.menu = None;
+                        cx.notify();
+                    }))));
             }
             Menu::Quality => {
                 let cur = pl.quality;
@@ -3013,7 +3048,17 @@ impl PlayerView {
                 let playing = pl.current_height();
                 let playing_fps = pl.current_fps();
                 panel = panel.child(header("Quality", Menu::Main, cx));
+                // Flow's quality_sizes_enabled: fps hints ride the label (already shown).
+                let grp = crate::store::settings_snapshot().grouped_quality_selector_enabled;
+                let mut last_group = u32::MAX;
                 for (q, fps) in quals {
+                    if grp {
+                        let g = if q >= 2160 { 2160 } else if q >= 1440 { 1440 } else if q >= 720 { 720 } else if q >= 360 { 360 } else { 0 };
+                        if g != last_group {
+                            last_group = g;
+                            panel = panel.child(div().px_4().pt_2().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(pal(cx).text2).child(translate(match g { 2160 => "4K and up", 1440 => "1440p", 720 => "HD", 360 => "SD", _ => "Low" })));
+                        }
+                    }
                     panel = panel.child(
                         row(SharedString::from(format!("q-{q}")), None, quality_label(q, fps), None, q == cur)
                             .on_click(cx.listener(move |t, _, _, cx| {
@@ -3601,6 +3646,16 @@ pub(crate) struct SbBarSpan {
 
 /// Semi-transparent SponsorBlock segment fill (~0.7 opacity, matching the
 /// SponsorBlock browser extension) so played progress shows through underneath.
+/// Flow's sb_color_sponsor: "#RRGGBB" override for sponsor segments.
+pub(crate) fn sb_sponsor_color_override() -> Option<u32> {
+    let raw = crate::store::settings_snapshot().sb_color_sponsor.trim().trim_start_matches('#').to_string();
+    if raw.len() == 6 {
+        u32::from_str_radix(&raw, 16).ok()
+    } else {
+        None
+    }
+}
+
 pub(crate) fn sb_segment_bg(color: u32) -> Hsla {
     let mut c: Hsla = rgb(color).into();
     c.a = 0.7;
@@ -3632,7 +3687,17 @@ pub(crate) fn visible_sb_spans(
             }
             (
                 orig_len,
-                SbBarSpan { start, end, color: services::sponsor_category_color(&s.category), category: s.category.clone() },
+                SbBarSpan {
+                    start,
+                    end,
+                    // Flow's sb_color_sponsor overrides the sponsor category color.
+                    color: if s.category == "sponsor" {
+                        sb_sponsor_color_override().unwrap_or_else(|| services::sponsor_category_color(&s.category))
+                    } else {
+                        services::sponsor_category_color(&s.category)
+                    },
+                    category: s.category.clone(),
+                },
             )
         })
         .collect();

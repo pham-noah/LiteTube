@@ -90,25 +90,42 @@ impl NetworkAgent {
         family: IpFamily,
         configure: impl FnOnce(ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope>,
     ) -> ureq::Agent {
+        let effective_proxy = with_proxy_credentials(&settings.proxy, &settings.proxy_username, &settings.proxy_password);
         let mut cached = self.0.lock();
-        cached.retain(|c| c.proxy == settings.proxy);
+        cached.retain(|c| c.proxy == effective_proxy);
         if let Some(current) = cached.iter().find(|c| c.family == family) {
             return current.agent.clone();
         }
         let mut builder = configure(ureq::Agent::config_builder()).ip_family(family);
-        if !settings.proxy.trim().is_empty() {
-            if let Ok(proxy) = ureq::Proxy::new(&settings.proxy) {
+        // Flow's proxy_username/proxy_password: userinfo injected above.
+        if !effective_proxy.trim().is_empty() {
+            if let Ok(proxy) = ureq::Proxy::new(&effective_proxy) {
                 builder = builder.proxy(Some(proxy));
             }
         }
         let agent = builder.build().new_agent();
         cached.push(CachedAgent {
             family,
-            proxy: settings.proxy.clone(),
+            proxy: effective_proxy,
             agent: agent.clone(),
         });
         agent
     }
+}
+
+/// Inserts `user:pass@` into a proxy URL that has none (Flow's proxy credentials).
+pub(crate) fn with_proxy_credentials(proxy: &str, user: &str, pass: &str) -> String {
+    let p = proxy.trim();
+    if p.is_empty() || user.trim().is_empty() {
+        return p.to_string();
+    }
+    let Some(sep) = p.find("://") else { return p.to_string() };
+    let (scheme, rest) = p.split_at(sep + 3);
+    if rest.contains('@') {
+        return p.to_string();
+    }
+    let creds = if pass.is_empty() { format!("{}@", user.trim()) } else { format!("{}:{}@", user.trim(), pass) };
+    format!("{scheme}{creds}{rest}")
 }
 
 fn agent() -> ureq::Agent {

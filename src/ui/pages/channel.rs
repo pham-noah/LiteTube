@@ -39,11 +39,11 @@ const WANTED_TABS: &[&str] = &["featured", "videos", "shorts", "streams", "podca
 impl ChannelPage {
     pub fn new(id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search channel")));
-        let sub = cx.subscribe_in(&search, window, |this: &mut Self, st, ev: &InputEvent, _, cx| {
+        let sub = cx.subscribe_in(&search, window, |this: &mut Self, st, ev: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 let q = st.read(cx).value().to_string();
                 if !q.trim().is_empty() {
-                    this.search_channel(q, cx);
+                    this.search_channel(q, window, cx);
                 }
             }
         });
@@ -78,9 +78,11 @@ impl ChannelPage {
                             .tabs
                             .into_iter()
                             .filter(|t| WANTED_TABS.contains(&t.kind.as_str()))
-                            .filter(|t| !(store::settings_snapshot().hide_shorts && t.kind == "shorts"))
+                            // Flow's channel_shorts_tab_when_hidden: keep the tab even when Shorts are hidden.
+                            .filter(|t| !((store::settings_snapshot().hide_shorts && !store::settings_snapshot().channel_shorts_tab_when_hidden) && t.kind == "shorts"))
                             .collect();
-                        this.tab = tabs.iter().position(|t| t.kind == "videos").unwrap_or(0);
+                        let want = if store::settings_snapshot().channel_opens_on_videos { "videos" } else { "featured" };
+                        this.tab = tabs.iter().position(|t| t.kind == want).unwrap_or(0);
                         this.tab_items = Load::Ready(cp.page.items);
                         this.continuation = cp.page.continuation;
                         this.sort_chips = cp.sort_chips;
@@ -174,7 +176,12 @@ impl ChannelPage {
         cx.notify();
     }
 
-    fn search_channel(&mut self, q: String, cx: &mut Context<Self>) {
+    fn search_channel(&mut self, q: String, window: &mut Window, cx: &mut Context<Self>) {
+        // Flow's subs_search_opens_global: channel search opens the global Search page.
+        if store::settings_snapshot().subs_search_opens_global {
+            crate::ui::app::navigate(crate::ui::app::Route::Search(q.clone()), window, cx);
+            return;
+        }
         self.searching = Some(q.clone());
         self.tab_items = Load::Loading;
         self.continuation = None;
@@ -375,7 +382,9 @@ impl Render for ChannelPage {
                 let items: Vec<&Item> = items
                     .iter()
                     .filter(|i| match i {
-                        Item::Video(v) => !store::is_filtered(v, &s) || store::settings_snapshot().blocked_channels.iter().any(|(c, _)| Some(c) == v.channel_id.as_ref()),
+                        Item::Video(v) => (!store::is_filtered(v, &s) || store::settings_snapshot().blocked_channels.iter().any(|(c, _)| Some(c) == v.channel_id.as_ref()))
+                            // Flow's channel_watch_filter: hide watched on channel pages.
+                            && !(s.channel_watch_filter && crate::ui::cards::is_watched(&v.id, cx)),
                         // another blocked channel's card goes, like its videos (#267)
                         Item::Channel(c) => !store::is_blocked_channel(&c.id, &s),
                         _ => true,

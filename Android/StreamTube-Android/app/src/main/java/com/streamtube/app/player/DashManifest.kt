@@ -16,6 +16,7 @@ object DashManifest {
         video: List<MediaStream>,
         audio: List<MediaStream>,
         captions: List<CaptionTrack>,
+        maxHeight: Int = 0,
     ): String {
         val sb = StringBuilder(4096)
         val dur = if (durationSec > 0) "PT${durationSec}S" else "PT0S"
@@ -25,7 +26,9 @@ object DashManifest {
         var setId = 0
 
         // One adaptation set per container/codec family, so the track selector can prefer one.
-        video.filter { it.hasIndex }.groupBy { it.mimeType to it.codecFamily }.forEach { (key, streams) ->
+        // Flow's shorts_quality_*: cap adaptation sets above the chosen height.
+        val capped = if (maxHeight > 0) video.filter { it.height <= maxHeight }.ifEmpty { video } else video
+        capped.filter { it.hasIndex }.groupBy { it.mimeType to it.codecFamily }.forEach { (key, streams) ->
             sb.append("""<AdaptationSet id="${setId++}" contentType="video" mimeType="${key.first}" subsegmentAlignment="true" startWithSAP="1">""")
             streams.sortedByDescending { it.height * 1000 + it.fps }.forEach { s ->
                 sb.append("""<Representation id="v${s.itag}" codecs="${esc(s.codec)}" bandwidth="${s.bitrate.coerceAtLeast(1)}" width="${s.width}" height="${s.height}"""")

@@ -20,12 +20,17 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +67,7 @@ import com.streamtube.app.ui.components.ShortCard
 import com.streamtube.app.ui.components.ShortsShelfHeader
 import com.streamtube.app.ui.components.StateMessage
 import com.streamtube.app.ui.components.VideoCard
+import com.streamtube.app.ui.components.VideoRow
 import com.streamtube.app.ui.components.VideoCardSkeleton
 import com.streamtube.app.ui.components.ThickDivider
 import kotlinx.coroutines.async
@@ -70,6 +76,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -141,6 +148,9 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
      * Rebuilds "All" when something new was watched since it was built (like YouTube's Home after
      * watching), unless the user is reading further down the feed.
      */
+    /** Flow's home_new_videos_button_enabled: a fresher feed is waiting; tap to load it. */
+    val newVideosPending = MutableStateFlow(false)
+
     fun refreshIfWatchedSince() {
         val pager = pagers[HomeTab.ForYou] ?: return
         val st = pager.state.value
@@ -149,8 +159,16 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
         if (g != null && g.firstVisibleItemIndex > 2) return
         viewModelScope.launch {
             val latest = c.db.history().recent(1).firstOrNull()?.videoId
-            if (latest != null && latest != personal.builtFrom && c.settings.current.homeFeed != "subscriptions") pager.load(refresh = true)
+            if (latest != null && latest != personal.builtFrom && c.settings.current.homeFeed != "subscriptions") {
+                if (c.settings.current.homeNewVideosButtonEnabled) newVideosPending.value = true
+                else pager.load(refresh = true)
+            }
         }
+    }
+
+    fun loadNewVideos() {
+        newVideosPending.value = false
+        pagers[HomeTab.ForYou]?.load(refresh = true)
     }
 
     private fun morePage(): org.schabi.newpipe.extractor.Page? =
@@ -201,7 +219,8 @@ fun HomeScreen() {
     val c = LocalContainer.current
     val vm: HomeViewModel = viewModel { HomeViewModel(c) }
     val settings = LocalSettings.current
-    val tabs = if (settings.hideExplore) vm.tabs.take(2) else vm.tabs
+    // Flow's home_chips_enabled: off pins Home to its first tab, no chips row.
+    val tabs = if (!settings.homeChipsEnabled) vm.tabs.take(1) else if (settings.hideExplore) vm.tabs.take(2) else vm.tabs
     var selected by rememberSaveable { mutableIntStateOf(0) }
     if (selected > tabs.lastIndex) selected = 0
     val tab = tabs[selected]
@@ -215,14 +234,16 @@ fun HomeScreen() {
     LaunchedEffect(playing.current?.id) { if (playing.current == null) vm.refreshIfWatchedSince() }
     com.streamtube.app.ui.OnTabReselect(com.streamtube.app.ui.HomeRoute) {
         val g = gridStates[tab]
-        if (g == null || (g.firstVisibleItemIndex == 0 && g.firstVisibleItemScrollOffset == 0)) vm.pager(tab).load(refresh = true)
+        val atTop = g == null || (g.firstVisibleItemIndex == 0 && g.firstVisibleItemScrollOffset == 0)
+        // Flow's refresh_home_on_reselect: on = reload even mid-feed; off = scroll to top only.
+        if (atTop || settings.refreshHomeOnReselect) vm.pager(tab).load(refresh = true)
         else if (g.firstVisibleItemIndex > 12) g.scrollToItem(0) else g.animateScrollToItem(0)
     }
 
     HideOnScrollScaffold(header = {
         Column {
             MainTopBar()
-            ChipRow(tabs.map { stringResource(it.label) }, selected, { selected = it }, Modifier.padding(bottom = 8.dp))
+            if (settings.homeChipsEnabled) ChipRow(tabs.map { stringResource(it.label) }, selected, { selected = it }, Modifier.padding(bottom = 8.dp))
         }
     }) { padding ->
         AnimatedContent(
@@ -233,6 +254,14 @@ fun HomeScreen() {
             val pager = vm.pager(t)
             LaunchedEffect(t) { pager.load() }
             val state by pager.state.collectAsState()
+            val newPending by vm.newVideosPending.collectAsState()
+            if (t == HomeTab.ForYou && newPending) {
+                Box(Modifier.fillMaxWidth().padding(top = padding.calculateTopPadding() + 8.dp), contentAlignment = Alignment.TopCenter) {
+                    androidx.compose.material3.FilledTonalButton(onClick = { vm.loadNewVideos() }) {
+                        Text("New videos")
+                    }
+                }
+            }
             val filter by vm.filter.collectAsState()
             val progress by vm.progress.collectAsState()
             FeedGrid(
@@ -293,6 +322,31 @@ fun FeedGrid(
             }
             state.loaded && regular.isEmpty() && shorts.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 StateMessage(Icons.Outlined.Explore, emptyTitle, emptyMessage)
+            }
+            // Flow's home_view_mode: "list" shows rows instead of the grid.
+            settings.homeViewMode == "list" -> LazyColumn(
+                state = rememberLazyListState(),
+                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 16.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val head = if (shelfShorts && shorts.isNotEmpty()) regular.take(2) else regular
+                items(head, key = { it.key }) { item ->
+                    when (item) {
+                        is VideoItem -> VideoRow(item, progress = progress[item.id] ?: 0f)
+                        else -> ContentItemRow(item, progress)
+                    }
+                }
+                if (shorts.isNotEmpty()) item(key = "shorts-shelf") { ShortsShelf(shorts) }
+                if (shelfShorts && shorts.isNotEmpty()) items(regular.drop(2), key = { it.key }) { item ->
+                    when (item) {
+                        is VideoItem -> VideoRow(item, progress = progress[item.id] ?: 0f)
+                        else -> ContentItemRow(item, progress)
+                    }
+                }
+                if (state.loadingMore) item(key = "loading-more") {
+                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.width(28.dp)) }
+                }
+                if (state.moreError != null) item(key = "more-error") { ErrorState(state.moreError, onRetry = onRetryMore) }
             }
             else -> LazyVerticalGrid(
                 columns = columns,

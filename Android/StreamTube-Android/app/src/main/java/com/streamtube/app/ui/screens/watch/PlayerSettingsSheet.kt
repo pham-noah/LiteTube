@@ -144,20 +144,52 @@ fun PlayerSettingsSheet(
                     Page.Quality -> {
                         Header("Quality", isLandscape) { page = Page.Main }
                         Choice("Auto", "Adjusts to your connection", state.selectedQuality == 0, isLandscape) { manager.applyQuality(0); onDismiss() }
-                        state.qualities.forEach { q ->
-                            Choice(q.label, if (q.height >= 2160) "4K" else if (q.height >= 1440) "HD" else if (q.height >= 720) "HD" else null, state.selectedQuality == q.height, isLandscape) {
-                                manager.applyQuality(q.height); onDismiss()
+                        val sheetCfg = com.streamtube.app.ui.LocalContainer.current.settings.current
+                        // Flow's quality_sizes_enabled: show each option's size tier in the label.
+                        fun tierLabel(h: Int) = when {
+                            h >= 2160 -> "4K"; h >= 1440 -> "QHD"; h >= 1080 -> "FHD"; h >= 720 -> "HD"; h >= 480 -> "SD"; else -> "Low"
+                        }
+                        if (sheetCfg.groupedQualitySelectorEnabled) {
+                            // Flow's grouped_quality_selector_enabled: bucket by height tier.
+                            val tiers = listOf(2160 to "2160p · 4K", 1440 to "1440p · QHD", 1080 to "1080p · FHD", 720 to "720p · HD", 480 to "480p · SD", 360 to "360p")
+                            for ((cap, title) in tiers) {
+                                val inTier = state.qualities.filter { it.height in (cap * 3 / 4)..cap }
+                                if (inTier.isEmpty()) continue
+                                Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
+                                inTier.forEach { q ->
+                                    Choice(q.label, if (sheetCfg.qualitySizesEnabled) tierLabel(q.height) else if (q.height >= 2160) "4K" else if (q.height >= 1440) "HD" else if (q.height >= 720) "HD" else null, state.selectedQuality == q.height, isLandscape) {
+                                        manager.applyQuality(q.height); onDismiss()
+                                    }
+                                }
+                            }
+                            val rest = state.qualities.filter { q -> tiers.none { (cap, _) -> q.height in (cap * 3 / 4)..cap } }
+                            rest.forEach { q ->
+                                Choice(q.label, if (sheetCfg.qualitySizesEnabled) tierLabel(q.height) else null, state.selectedQuality == q.height, isLandscape) {
+                                    manager.applyQuality(q.height); onDismiss()
+                                }
+                            }
+                        } else {
+                            state.qualities.forEach { q ->
+                                Choice(q.label, if (sheetCfg.qualitySizesEnabled) tierLabel(q.height) else if (q.height >= 2160) "4K" else if (q.height >= 1440) "HD" else if (q.height >= 720) "HD" else null, state.selectedQuality == q.height, isLandscape) {
+                                    manager.applyQuality(q.height); onDismiss()
+                                }
                             }
                         }
                     }
                     Page.Speed -> {
                         Header("Playback speed", isLandscape) { page = Page.Main }
                         val cfg = com.streamtube.app.ui.LocalContainer.current.settings.current
+                        val speedScope = rememberCoroutineScope()
+                        val speedSettings = com.streamtube.app.ui.LocalContainer.current.settings
                         if (cfg.speedSliderEnabled) {
-                            var custom by remember { mutableFloatStateOf(state.speed) }
+                            // Flow's player_sheet_speed: the sheet's own remembered level.
+                            var custom by remember { mutableFloatStateOf(cfg.playerSheetSpeed.takeIf { it > 0f } ?: state.speed) }
                             Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
                                 Text(Format.speed(custom), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.align(Alignment.CenterHorizontally))
-                                Slider(value = custom, onValueChange = { custom = (Math.round(it * 20) / 20f) }, valueRange = 0.25f..4f, onValueChangeFinished = { manager.setSpeed(custom) })
+                                Slider(value = custom, onValueChange = { custom = (Math.round(it * 20) / 20f) }, valueRange = 0.25f..4f, onValueChangeFinished = {
+                                    speedScope.launch { speedSettings.set(com.streamtube.app.data.prefs.K.playerSheetSpeed, custom) }
+                                    manager.setSpeed(custom)
+                                })
                             }
                         }
                         val chips = if (cfg.customSpeedsEnabled) {

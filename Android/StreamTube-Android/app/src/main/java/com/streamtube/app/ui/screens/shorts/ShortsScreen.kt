@@ -227,15 +227,27 @@ private class ShortsPlayer(private val c: AppContainer) {
             currentId = v.id
             player.stop()
             player.clearMediaItems()
-            player.setPlaybackSpeed(1f)
+            // Flow's shorts_playback_speed (0 = normal).
+            val ss = c.settings.current.shortsPlaybackSpeed
+            player.setPlaybackSpeed(if (ss > 0f) ss else 1f)
         }
         val d = c.youtube.video(v.id)
         if (currentId != v.id) return d
         // ExoPlayer may only be touched on the main thread, whatever thread the fetch resumed on.
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
             if (currentId != v.id) return@withContext
-            player.setMediaSource(MediaSources.build(d, audioOnly = false))
+            // Flow's shorts_quality_wifi/cellular: cap Shorts height by network.
+            val sNow = c.settings.current
+            val qStr = if (sNow.meteredWifiAsMobile) sNow.shortsQualityCellular else sNow.shortsQualityWifi
+            val cap = qStr.toIntOrNull() ?: 0
+            player.setMediaSource(MediaSources.build(d, audioOnly = false, maxHeight = cap))
             player.prepare()
+            // Flow's shorts_captions: captions on for Shorts.
+            if (c.settings.current.shortsCaptions && d.captions.isNotEmpty()) {
+                val tp = player.trackSelectionParameters.buildUpon()
+                tp.setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                player.trackSelectionParameters = tp.build()
+            }
             player.playWhenReady = true
             reporter.begin(d.id, 0.0, d.durationSec.toDouble())
         }
@@ -276,9 +288,18 @@ fun ShortsScreen(session: ShortsSession?) {
         onDispose { if (settings.shortsFullscreen) ctl?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
     }
 
+    // Flow's shorts_pip_enabled: mark PiP eligibility while a Short plays.
+    DisposableEffect(settings.shortsPipEnabled) {
+        c.shortsPipActive = settings.shortsPipEnabled
+        onDispose { c.shortsPipActive = false }
+    }
     DisposableEffect(Unit) {
         if (c.player.player.isPlaying) c.player.player.pause()
-        onDispose { shorts.release() }
+        // Flow's shorts_background_play: pause instead of releasing, so the
+        // player survives leaving the screen (audio focus permitting).
+        onDispose {
+            if (settings.shortsBackgroundPlay) shorts.player.pause() else shorts.release()
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -296,11 +317,15 @@ fun ShortsScreen(session: ShortsSession?) {
                     }
                 }
                 // Move on by itself when a Short ends (Settings › Shorts).
-                DisposableEffect(settings.shortsAutoAdvance) {
-                    shorts.player.repeatMode = if (settings.shortsAutoAdvance) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+                DisposableEffect(settings.shortsAutoAdvance, settings.shortsPlaybackMode) {
+                    // Flow's shorts_playback_mode: "loop"/"pause" hold this Short; "" follows Auto-advance.
+                    shorts.player.repeatMode = when (settings.shortsPlaybackMode) {
+                        "loop", "pause" -> Player.REPEAT_MODE_ONE
+                        else -> if (settings.shortsAutoAdvance) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+                    }
                     val l = object : Player.Listener {
                         override fun onPlaybackStateChanged(state: Int) {
-                            if (state == Player.STATE_ENDED && settings.shortsAutoAdvance && pager.currentPage < items.lastIndex) {
+                            if (state == Player.STATE_ENDED && settings.shortsPlaybackMode.isEmpty() && settings.shortsAutoAdvance && pager.currentPage < items.lastIndex) {
                                 scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                             }
                         }

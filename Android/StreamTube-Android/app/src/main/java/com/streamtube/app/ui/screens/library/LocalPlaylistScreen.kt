@@ -2,6 +2,7 @@ package com.streamtube.app.ui.screens.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,9 +127,20 @@ fun LocalPlaylistScreen(id: Long) {
     }
     LaunchedEffect(videos) { if (reorder.draggingKey == null) videos?.let { order.clear(); order.addAll(it) } }
     val haptics = LocalHapticFeedback.current
+    val hapticsOn = com.streamtube.app.ui.LocalSettings.current.playerHapticsEnabled
     val system = playlist?.system != 0
     val name = localPlaylistTitle(id = id, name = playlist?.name.orEmpty())
-    val items = order.map { it.toVideo() }
+    // Flow's playlist_sort_order: view/playback order (manual drag still edits `order`).
+    val sortMode = com.streamtube.app.ui.LocalSettings.current.playlistSortOrder
+    val items = remember(order.toList(), sortMode) {
+        val mapped = order.map { it.toVideo() }
+        when (sortMode) {
+            "title" -> mapped.sortedBy { it.title.lowercase() }
+            "duration" -> mapped.sortedByDescending { it.durationSec }
+            "channel" -> mapped.sortedBy { it.channelName.lowercase() }
+            else -> mapped
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar("") {
@@ -175,15 +187,46 @@ fun LocalPlaylistScreen(id: Long) {
             if (videos != null && order.isEmpty()) item(key = "empty") {
                 StateMessage(Icons.Outlined.VideoLibrary, "No videos yet", "Save videos here from the menu of any video.")
             }
-            itemsIndexed(order, key = { _, v -> v.videoId }, contentType = { _, _ -> "video" }) { _, v ->
+            itemsIndexed(order, key = { _, v -> v.videoId }, contentType = { _, _ -> "video" }) { index, v ->
                 val dragging = reorder.draggingKey == v.videoId
                 val video = v.toVideo()
+                // Flow's playlist_swipe_left/right_action.
+                val plSettings = com.streamtube.app.ui.LocalSettings.current
+                var pOffset by remember(v.videoId) { mutableFloatStateOf(0f) }
                 Box(
                     Modifier
                         .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationY = if (dragging) reorder.offset else 0f }
+                        .graphicsLayer { translationY = if (dragging) reorder.offset else 0f; translationX = if (dragging) 0f else pOffset }
                         .then(if (dragging) Modifier.shadow(8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier.background(MaterialTheme.colorScheme.background))
                         .then(if (dragging) Modifier else Modifier.animateItem())
+                        .pointerInput(v.videoId, plSettings.playlistSwipeLeftAction, plSettings.playlistSwipeRightAction) {
+                            if (dragging) return@pointerInput
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    fun applyMove(to: Int) {
+                                        if (to in order.indices && to != index) {
+                                            order.add(to, order.removeAt(index))
+                                            scope.launch { c.library.reorderPlaylist(id, order.map { it.videoId }) }
+                                        }
+                                    }
+                                    when {
+                                        pOffset < -240f && plSettings.playlistSwipeLeftAction.isNotEmpty() -> when (plSettings.playlistSwipeLeftAction) {
+                                            "move_to_top" -> applyMove(0)
+                                            "move_to_bottom" -> applyMove(order.lastIndex)
+                                            "remove" -> scope.launch { c.library.removeFromPlaylist(id, v.videoId) }
+                                        }
+                                        pOffset > 240f && plSettings.playlistSwipeRightAction.isNotEmpty() -> when (plSettings.playlistSwipeRightAction) {
+                                            "move_to_top" -> applyMove(0)
+                                            "move_to_bottom" -> applyMove(order.lastIndex)
+                                            "remove" -> scope.launch { c.library.removeFromPlaylist(id, v.videoId) }
+                                        }
+                                    }
+                                    pOffset = 0f
+                                },
+                                onDragCancel = { pOffset = 0f },
+                                onHorizontalDrag = { change, dx -> change.consume(); pOffset = (pOffset + dx).coerceIn(-size.width.toFloat(), size.width.toFloat()) },
+                            )
+                        }
                 ) {
                     VideoRow(
                         video, progress = progress[v.videoId] ?: 0f, queue = items, queueTitle = name, playlistId = id,
@@ -191,7 +234,13 @@ fun LocalPlaylistScreen(id: Long) {
                             Box(
                                 Modifier.size(28.dp, 48.dp).pointerInput(v.videoId) {
                                     detectDragGesturesAfterLongPress(
-                                        onDragStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); reorder.start(v.videoId) },
+                                        onDragStart = {
+                                        // Flow's player_haptics_enabled.
+                                        if (hapticsOn) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        reorder.start(v.videoId)
+                                    },
                                         onDrag = { change, amount -> change.consume(); reorder.drag(amount.y) },
                                         onDragEnd = {
                                             reorder.end()

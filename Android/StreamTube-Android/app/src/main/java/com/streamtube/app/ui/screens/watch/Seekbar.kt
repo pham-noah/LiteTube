@@ -2,6 +2,7 @@ package com.streamtube.app.ui.screens.watch
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -72,8 +73,21 @@ fun Seekbar(
     val dur = durationMs.coerceAtLeast(1)
     val scrub by rememberUpdatedState(scrubMs)
     val latestDur by rememberUpdatedState(dur)
-    val thumbRadius by animateDpAsState(if (scrubMs != null) 8.dp else if (showThumb) 6.dp else 0.dp, label = "thumb")
-    val trackHeight by animateDpAsState(if (scrubMs != null) 5.dp else 3.dp, label = "track")
+    // Flow's slider_style: ""/compact (default) / thick / slim / squiggly / wavy.
+    val sliderStyle = com.streamtube.app.ui.LocalSettings.current.sliderStyle
+    val thick = sliderStyle == "thick"
+    val slim = sliderStyle == "slim"
+    val wavy = sliderStyle == "squiggly" || sliderStyle == "wavy"
+    val thumbRadius by animateDpAsState(if (scrubMs != null) 8.dp else if (showThumb) (if (thick) 7.dp else if (slim) 3.dp else 6.dp) else 0.dp, label = "thumb")
+    val trackHeight by animateDpAsState(if (scrubMs != null) 5.dp else if (thick) 5.dp else if (slim) 2.dp else 3.dp, label = "track")
+    // Flow's sb_color_sponsor override, read in composition (not in the draw block).
+    val sbSponsorRaw = com.streamtube.app.ui.LocalSettings.current.sbColorSponsor
+    // Flow's seek_bar_drag, read in composition for the drag pointerInput below.
+    val seekDragEnabled = com.streamtube.app.ui.LocalSettings.current.seekBarDrag
+    val sbSponsorOverride: Color? = remember(sbSponsorRaw) {
+        val raw = sbSponsorRaw.trim().removePrefix("#")
+        if (raw.length == 6) raw.toIntOrNull(16)?.let { Color(android.graphics.Color.rgb((it shr 16) and 0xFF, (it shr 8) and 0xFF, it and 0xFF)) } else null
+    }
 
     Canvas(
         modifier
@@ -83,6 +97,8 @@ fun Seekbar(
                 detectTapGestures { o -> onSeek((o.x / size.width * latestDur).toLong().coerceIn(0, latestDur)) }
             }
             .pointerInput(Unit) {
+                // Flow's seek_bar_drag: off keeps tap-to-seek, disables drag scrubbing.
+                if (!seekDragEnabled) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = { o -> onScrub((o.x / size.width * latestDur).toLong().coerceIn(0, latestDur)) },
                     onDragEnd = { scrub?.let(onSeek); onScrub(null) },
@@ -116,9 +132,27 @@ fun Seekbar(
 
         bar(0f, 1f, Color.White.copy(alpha = 0.28f))
         bar(0f, (bufferedMs.toFloat() / dur).coerceIn(0f, 1f), Color.White.copy(alpha = 0.5f))
-        bar(0f, shown.coerceIn(0f, 1f), accent)
+        if (wavy) {
+            // Flow's slider_style squiggly/wavy: sine-wave played portion.
+            val playedW = shown.coerceIn(0f, 1f) * w
+            val midY = size.height / 2
+            val amp = h * 0.9f
+            val path = Path().apply {
+                moveTo(0f, midY)
+                var x = 0f
+                while (x < playedW) {
+                    x += 10.dp.toPx()
+                    val yy = midY + amp * kotlin.math.sin(x / (14.dp.toPx()))
+                    lineTo(x.coerceAtMost(playedW), yy.toFloat())
+                }
+            }
+            drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = h))
+        } else {
+            bar(0f, shown.coerceIn(0f, 1f), accent)
+        }
         for (seg in segments) {
-            val c = Color(seg.category.color)
+            // Flow's sb_color_sponsor override for sponsor segments.
+            val c = if (seg.category.name.equals("sponsor", ignoreCase = true) && sbSponsorOverride != null) sbSponsorOverride else Color(seg.category.color)
             if (seg.isHighlight) {
                 val x = seg.startMs.toFloat() / dur * w
                 drawRoundRect(c, Offset(x - 2.dp.toPx(), y - 1.dp.toPx()), Size(4.dp.toPx(), h + 2.dp.toPx()), CornerRadius(2.dp.toPx()))

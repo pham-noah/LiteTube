@@ -706,7 +706,8 @@ impl Render for HomePage {
             .size_full()
             .flex()
             .flex_col()
-            .child(chip_row("home-chips", &self.chip_scroll, chips, cx.entity_id(), cx).py_3().bg(p.bg))
+            .when(s.home_chips_enabled, |d| d.child(chip_row("home-chips", &self.chip_scroll, chips, cx.entity_id(), cx).py_3().bg(p.bg)))
+            .when(s.home_new_videos_button_enabled && !self.feed_hidden, |d| d.child(div().flex().justify_center().pb_2().child(pill("home-new-videos", Some("arrow-up"), t("New videos"), cx).on_click(cx.listener(|this, _, _, cx| { this.load(cx); })))))
             .child(scroll_viewport("home-scroll", &self.scroll, body, window, cx))
     }
 }

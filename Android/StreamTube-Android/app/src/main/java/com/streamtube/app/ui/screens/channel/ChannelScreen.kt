@@ -123,7 +123,8 @@ class ChannelViewModel(private val c: AppContainer, private val url: String) : V
     val blocked = c.library.blocked.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val progress = c.library.progress.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val filter = combine(c.settings.settings, c.library.history, c.library.progress) { s, history, prog ->
-        ContentFilter(s, emptySet(), history.map { it.videoId }.toSet(), prog)
+        // Flow's channel_watch_filter: off = watched videos always show on channels.
+        ContentFilter(s, emptySet(), history.map { it.videoId }.toSet(), prog, hideWatchedOverride = s.channelWatchFilter)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val pagers = HashMap<String, Pager<ContentItem>>()
     private val _home = MutableStateFlow(HomeState())

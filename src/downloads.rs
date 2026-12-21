@@ -134,7 +134,14 @@ pub fn start_thread(video: VideoItem, format: Option<String>, cx: &mut App) {
     if !s.download_dir_chosen {
         return;
     }
-    let fmt = format.unwrap_or_else(|| s.download_format.clone());
+    let fmt = format.unwrap_or_else(|| {
+        // Flow's channel_auto_download_quality (empty follows Default format).
+        if s.channel_auto_download_enabled && !s.channel_auto_download_quality.is_empty() {
+            s.channel_auto_download_quality.clone()
+        } else {
+            s.download_format.clone()
+        }
+    });
     let transcript = TRANSCRIPTS.iter().any(|(f, _)| *f == fmt);
     if !transcript && fmt != "audio" && fmt != "single" && streams::ytdlp_path().is_none() {
         return;
@@ -454,7 +461,21 @@ fn ytdlp_format(format: &str) -> String {
         // the smaller MP4 choices, "mp4-720" and so on (#434)
         f if f.starts_with("mp4-") => mp4_format(f[4..].parse().unwrap_or(1080)),
         "best" => "bv*+ba/b".to_string(),
-        h => format!("bv*[height<={h}]+ba/b[height<={h}]/b"),
+        // a bare height ("720", …); Flow's default_download_codec biases the pick
+        h => {
+            let codec = store::settings_snapshot().default_download_codec.clone();
+            let vf = match codec.as_str() {
+                "av1" => "[vcodec^=av01]",
+                "vp9" => "[vcodec^=vp09]",
+                "h264" => "[vcodec^=avc1]",
+                _ => "",
+            };
+            if vf.is_empty() {
+                format!("bv*[height<={h}]+ba/b[height<={h}]/b")
+            } else {
+                format!("bv*[height<={h}]{vf}+ba/b[height<={h}]/b")
+            }
+        }
     }
 }
 

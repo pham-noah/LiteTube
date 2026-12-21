@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -190,6 +191,7 @@ fun PlayerControls(
     var visible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     var scrubMs by remember { mutableStateOf<Long?>(null) }
+    val latestProgress by rememberUpdatedState(progress)
     var seekSide by remember { mutableStateOf<SeekSide?>(null) }
     var seekAmount by remember { mutableIntStateOf(0) }
     var seekTick by remember { mutableIntStateOf(0) }
@@ -200,7 +202,8 @@ fun PlayerControls(
     // Auto-hide while playing.
     LaunchedEffect(visible, interaction, state.isPlaying, scrubMs) {
         if (visible && state.isPlaying && scrubMs == null) {
-            delay(settings.controlsTimeoutSec * 1000L)
+            // Flow's controls_show_delay_ms: extra linger before controls fade.
+            delay(settings.controlsTimeoutSec * 1000L + settings.controlsShowDelayMs.toLong())
             visible = false
         }
     }
@@ -243,17 +246,64 @@ fun PlayerControls(
                                 currentEvent.changes.none { it.isConsumed }) {
                                 pendingTap?.cancel()
                                 holding = true
-                                manager.player.setPlaybackSpeed(s.holdSpeed)
+                                var holdNow = s.holdSpeed
+                                manager.player.setPlaybackSpeed(holdNow)
                                 visible = false
-                                waitForUpOrCancellation()
+                                if (s.holdSpeedSlide) {
+                                    // Flow's hold_speed_slide: slide while holding to change speed.
+                                    var lastX = currentEvent.changes.firstOrNull()?.position?.x ?: 0f
+                                    var slideAccum = 0f
+                                    while (true) {
+                                        val moved = withTimeoutOrNull(16) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Main) }
+                                        if (moved == null) {
+                                            if (currentEvent.changes.none { it.pressed }) break
+                                            continue
+                                        }
+                                        if (moved.changes.none { it.pressed }) break
+                                        val x = moved.changes.firstOrNull()?.position?.x ?: lastX
+                                        slideAccum += (x - lastX)
+                                        lastX = x
+                                        val step = (slideAccum / 120f).toInt()
+                                        if (step != 0) {
+                                            slideAccum -= step * 120f
+                                            holdNow = (holdNow + step * 0.25f).coerceIn(0.25f, 4f)
+                                            manager.player.setPlaybackSpeed(holdNow)
+                                        }
+                                    }
+                                } else {
+                                    waitForUpOrCancellation()
+                                }
                                 holding = false
-                                manager.player.setPlaybackSpeed(latestState.speed.takeIf { it != s.holdSpeed } ?: 1f)
+                                manager.player.setPlaybackSpeed(latestState.speed.takeIf { it != holdNow } ?: 1f)
                             }
                             return@awaitEachGesture
                         }
+                        // Flow's chapter_skip_gesture_enabled: two-finger double tap jumps chapters.
+                        if (latestSettings.chapterSkipGestureEnabled && currentEvent.changes.size >= 2) {
+                            val chapters = latestState.details?.chapters.orEmpty()
+                            if (chapters.isNotEmpty()) {
+                                val posSec = latestProgress.positionMs / 1000L
+                                val forward = up.position.x > size.width.toFloat() / 2f
+                                val target = if (forward) {
+                                    chapters.firstOrNull { it.startSec > posSec + 1 }?.startSec
+                                } else {
+                                    chapters.lastOrNull { it.startSec < posSec - 1 }?.startSec
+                                }
+                                if (target != null) {
+                                    manager.seekTo(target * 1000L)
+                                    lastUpAt = up.uptimeMillis
+                                    lastUpPos = up.position
+                                    return@awaitEachGesture
+                                }
+                            }
+                        }
                         val w = size.width.toFloat()
                         val x = up.position.x
+                        // Flow's double_tap_seek_zone: edges (default) / sides / full width.
+                        val zone = latestSettings.doubleTapSeekZone
                         val side = when {
+                            zone == "full" -> if (x < w * 0.5f) SeekSide.Back else SeekSide.Forward
+                            zone == "sides" && x >= w * 0.25f && x <= w * 0.75f -> null
                             x < w * 0.4f -> SeekSide.Back
                             x > w * 0.6f -> SeekSide.Forward
                             else -> null
@@ -280,9 +330,14 @@ fun PlayerControls(
                             }
                             else -> {
                                 seekSide = null
-                                pendingTap = tapScope.launch {
-                                    delay(viewConfiguration.doubleTapTimeoutMillis)
+                                // Flow's wait_for_double_tap: when off, a single tap acts at once.
+                                if (!latestSettings.waitForDoubleTap) {
                                     visible = !visible; interaction++
+                                } else {
+                                    pendingTap = tapScope.launch {
+                                        delay(viewConfiguration.doubleTapTimeoutMillis)
+                                        visible = !visible; interaction++
+                                    }
                                 }
                             }
                         }
@@ -291,7 +346,7 @@ fun PlayerControls(
                     }
                 }
                 .then(
-                    if (fullscreen) Modifier.pointerInput(settings.swipeBrightness, settings.swipeVolume, settings.swipeToDismissFullscreen) {
+                    if (fullscreen && settings.swipeGesturesEnabled) Modifier.pointerInput(settings.swipeBrightness, settings.swipeVolume, settings.swipeToDismissFullscreen, settings.seekSwipeGesturesEnabled, settings.swipeGesturesEnabled, settings.speedSwipeSide, settings.speedSwipeStep, settings.moreVideosSwipeEnabled, settings.chapterSkipGestureEnabled) {
                         var mode = 0 // 1 brightness, 2 volume, 3 dismiss / more videos
                         var startY = 0f
                         var value = 0f
@@ -302,21 +357,31 @@ fun PlayerControls(
                                 val w = size.width.toFloat()
                                 val h = size.height.toFloat()
                                 startY = o.y
+                                // Flow's speed_swipe_side: that side's vertical swipe changes
+                                // speed instead of brightness/volume.
+                                val onSpeedSide = when (settings.speedSwipeSide) {
+                                    "left" -> o.x < w * 0.28f
+                                    "right" -> o.x > w * 0.72f
+                                    else -> false
+                                } || (latestState.audioOnly && settings.musicSideSwipes && settings.musicSpeedSwipe && o.x < w * 0.28f)
                                 mode = when {
-                                    o.y > h * 0.72f -> 3
+                                    o.y > h * 0.72f && settings.moreVideosSwipeEnabled -> 3
+                                    onSpeedSide -> 4
                                     o.x < w * 0.28f && settings.swipeBrightness -> 1
-                                    o.x > w * 0.72f && settings.swipeVolume -> 2
+                                    o.x > w * 0.72f && (settings.swipeVolume || (latestState.audioOnly && settings.musicSideSwipes && settings.musicVolumeSwipe)) -> 2
                                     else -> 3
                                 }
                                 value = when (mode) {
                                     1 -> currentBrightness(context)
                                     2 -> audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxVol
+                                    4 -> latestState.speed
                                     else -> 0f
                                 }
                             },
                             onDragEnd = {
                                 if (mode == 3) {
-                                    if (value < -0.06f) latestSwipeUp()
+                                    // Flow's more_videos_swipe_enabled gates the pull-up (more videos).
+                                    if (settings.moreVideosSwipeEnabled && value < -0.06f) latestSwipeUp()
                                     else if (value > 0.10f) latestSwipeDown()
                                     latestSwipeRelease()
                                 }
@@ -338,33 +403,110 @@ fun PlayerControls(
                                         swipe = Icons.AutoMirrored.Filled.VolumeUp to value
                                     }
                                     3 -> { value += dy / h; latestSwipeDrag(value) }
+                                    4 -> {
+                                        // Flow's speed_swipe_step (0 = 0.25 default).
+                                        val stepV = settings.speedSwipeStep.takeIf { it > 0f } ?: 0.25f
+                                        val steps = (-dy / 140f).toInt()
+                                        if (steps != 0) {
+                                            val next = (value + steps * stepV).coerceIn(0.25f, 4f)
+                                            if (next != value) {
+                                                value = next
+                                                manager.setSpeed(next)
+                                                swipe = Icons.Filled.FastForward to (next / 4f)
+                                            }
+                                        }
+                                    }
                                 }
                             },
                         )
+                    } else Modifier
+                )
+                .then(
+                    // Flow's seek_swipe_gestures_enabled: horizontal drag scrubs (preview, seek on end).
+                    if (fullscreen && settings.swipeGesturesEnabled && settings.seekSwipeGesturesEnabled) Modifier.pointerInput(settings.seekSwipeGesturesEnabled, settings.swipeGesturesEnabled) {
+                        var seekAccum = 0f
+                        var seekBase = 0L
+                        detectHorizontalDragGestures(
+                            onDragStart = { seekAccum = 0f; seekBase = latestProgress.positionMs },
+                            onDragEnd = { scrubMs?.let { manager.seekTo(it) }; scrubMs = null; interaction++ },
+                            onDragCancel = { scrubMs = null },
+                            onHorizontalDrag = { change, dx ->
+                                change.consume()
+                                seekAccum += dx
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val durMs = latestProgress.durationMs.coerceAtLeast(1L)
+                                scrubMs = (seekBase + (seekAccum / w * durMs).toLong()).coerceIn(0L, durMs)
+                                interaction++
+                            },
+                        )
+                    } else Modifier
+                )
+                .then(
+                    // Flow's speed_two_finger_swipe: two-finger vertical swipe changes speed.
+                    if (fullscreen && settings.speedTwoFingerSwipe) Modifier.pointerInput(settings.speedTwoFingerSwipe, settings.speedSwipeStep) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var twoDown = false
+                            var lastY: Float? = null
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val pressed = ev.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                if (pressed.size >= 2) twoDown = true
+                                if (!twoDown) continue
+                                val y = pressed.minByOrNull { it.id.value }?.position?.y ?: continue
+                                val prevY = lastY; lastY = y
+                                if (prevY == null) continue
+                                val stepsT = (-(y - prevY) / 140f).toInt()
+                                if (stepsT != 0) {
+                                    val stepV = settings.speedSwipeStep.takeIf { it > 0f } ?: 0.25f
+                                    val cur = latestState.speed
+                                    val nextT = (cur + stepsT * stepV).coerceIn(0.25f, 4f)
+                                    if (nextT != cur) {
+                                        manager.setSpeed(nextT)
+                                        swipe = Icons.Filled.FastForward to (nextT / 4f)
+                                        interaction++
+                                    }
+                                }
+                            }
+                        }
                     } else Modifier
                 )
         )
 
         // Double-tap seek feedback.
         AnimatedVisibility(seekSide == SeekSide.Back, Modifier.align(Alignment.CenterStart).fillMaxHeight().width(maxWidth * 0.4f), enter = fadeIn(), exit = fadeOut()) {
-            SeekRipple(seekAmount, forward = false)
+            SeekRipple(seekAmount, forward = false, style = settings.seekIndicatorStyle)
         }
         AnimatedVisibility(seekSide == SeekSide.Forward, Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth * 0.4f), enter = fadeIn(), exit = fadeOut()) {
-            SeekRipple(seekAmount, forward = true)
+            SeekRipple(seekAmount, forward = true, style = settings.seekIndicatorStyle)
         }
 
         // Hold-for-speed pill.
-        AnimatedVisibility(holding, Modifier.align(Alignment.TopCenter).padding(top = 14.dp), enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut()) {
+        AnimatedVisibility(holding && settings.overlaySpeedIndicatorEnabled, Modifier.align(Alignment.TopCenter).padding(top = 14.dp), enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut()) {
             Pill { Text(Format.speed(settings.holdSpeed), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Icon(Icons.Filled.FastForward, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
         }
 
         // Brightness / volume indicator.
+        // Flow's gesture_overlay_style: "" circular (default pill) / vertical / horizontal (bar) / minimal / slim.
+        // The choice colours the bar: minimal hides the icon, slim thins the pill.
         swipe?.let { (icon, v) ->
+            val overlay = settings.gestureOverlayStyle
             Box(Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) {
                 Pill {
-                    Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    LinearProgressIndicator(progress = { v }, modifier = Modifier.width(120.dp).height(4.dp).clip(CircleShape), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f))
+                    if (overlay != "minimal") {
+                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    LinearProgressIndicator(
+                        progress = { v },
+                        modifier = when (overlay) {
+                            "slim" -> Modifier.width(120.dp).height(2.dp).clip(CircleShape)
+                            "vertical" -> Modifier.height(80.dp).width(4.dp).clip(CircleShape)
+                            else -> Modifier.width(120.dp).height(4.dp).clip(CircleShape)
+                        },
+                        color = Color.White, trackColor = Color.White.copy(alpha = 0.3f),
+                    )
                 }
             }
         }
@@ -398,7 +540,7 @@ fun PlayerControls(
                         Modifier.padding(end = 6.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(ControlBg).padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                    if (state.current?.isLive != true) {
+                    if (settings.overlayAutoplayEnabled && state.current?.isLive != true) {
                         androidx.compose.material3.Switch(
                             checked = settings.autoplayNext,
                             onCheckedChange = { on ->
@@ -417,7 +559,7 @@ fun PlayerControls(
                             modifier = Modifier.scale(0.72f).semantics { contentDescription = "Autoplay" },
                         )
                     }
-                    IconButton(onClick = {
+                    if (settings.overlayCcEnabled) IconButton(onClick = {
                         interaction++
                         when {
                             state.captions.isEmpty() -> appActions.toast("Captions aren't available for this video")
@@ -447,7 +589,7 @@ fun PlayerControls(
 
                 // Center row
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 56.dp else 36.dp)) {
-                    CircleButton(Icons.Rounded.SkipPrevious, "Previous", 52.dp, enabled = state.hasPrevious || progress.positionMs > 3000) { manager.previous(); interaction++ }
+                    if (settings.overlayNextPrevEnabled) CircleButton(Icons.Rounded.SkipPrevious, "Previous", 52.dp, enabled = state.hasPrevious || progress.positionMs > 3000) { manager.previous(); interaction++ }
                     Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
                         if (state.buffering || state.loading) {
                             CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(52.dp))
@@ -466,7 +608,7 @@ fun PlayerControls(
                             }
                         }
                     }
-                    CircleButton(Icons.Rounded.SkipNext, "Next", 52.dp, enabled = state.hasNext) { manager.next(); interaction++ }
+                    if (settings.overlayNextPrevEnabled) CircleButton(Icons.Rounded.SkipNext, "Next", 52.dp, enabled = state.hasNext) { manager.next(); interaction++ }
                 }
 
                 // Bottom row: time, chapter, fullscreen (fullscreen icon pinned to the right)
@@ -534,10 +676,13 @@ fun PlayerControls(
         }
 
         // Scrub preview.
-        scrubMs?.let { ms ->
+        // Flow's scrub_preview_style: hidden suppresses it; small/large size it.
+        if (settings.scrubPreviewStyle != "hidden") scrubMs?.let { ms ->
             val frac = (ms.toFloat() / progress.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val previewW = 170.dp
+                val previewW = when (settings.scrubPreviewStyle) {
+                    "small" -> 120.dp; "large" -> 230.dp; else -> 170.dp
+                }
                 val x = (maxWidth * frac - previewW / 2).coerceIn(8.dp, maxWidth - previewW - 8.dp)
                 ScrubPreview(
                     ms, progress.durationMs, state.details?.storyboards.orEmpty(), state.details?.chapters.orEmpty(),
@@ -549,7 +694,7 @@ fun PlayerControls(
 
         // SponsorBlock skip prompt.
         AnimatedVisibility(
-            state.skipPrompt != null,
+            state.skipPrompt != null && settings.overlaySponsorblockEnabled,
             Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (fullscreen) 140.dp else 40.dp),
             enter = slideInHorizontally { it / 2 } + fadeIn(), exit = slideOutHorizontally { it / 2 } + fadeOut(),
         ) {
@@ -576,7 +721,22 @@ fun PlayerControls(
 }
 
 @Composable
-private fun SeekRipple(seconds: Int, forward: Boolean) {
+private fun SeekRipple(seconds: Int, forward: Boolean, style: String = "") {
+    // Flow's seek_indicator_style: "" classic dome / "line" thin edge bar / "dot" small pill.
+    if (style == "line") {
+        Box(Modifier.fillMaxSize(), contentAlignment = if (forward) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.fillMaxHeight().width(4.dp).background(Color.White.copy(alpha = 0.55f)))
+        }
+        return
+    }
+    if (style == "dot") {
+        Box(Modifier.fillMaxSize(), contentAlignment = if (forward) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.padding(horizontal = 18.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("$seconds s", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        return
+    }
     val shape = if (forward) RoundedCornerShape(topStartPercent = 100, bottomStartPercent = 100) else RoundedCornerShape(topEndPercent = 100, bottomEndPercent = 100)
     Box(Modifier.fillMaxSize().clip(shape).background(Color.White.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

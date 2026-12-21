@@ -136,6 +136,7 @@ pub fn refresh(channel_filter: Option<Vec<String>>, progress: impl Fn(usize, usi
     let workers = 8.min(total.max(1));
     let mut handles = Vec::new();
     let auto_download = s.channel_auto_download_enabled && channel_filter.is_none();
+    let auto_download_shorts = s.channel_auto_download_shorts;
     for _ in 0..workers {
         let (subs, next, done, failed, failed_ids, progress) = (
             subs.clone(),
@@ -160,7 +161,7 @@ pub fn refresh(channel_filter: Option<Vec<String>>, progress: impl Fn(usize, usi
                                 .map(|(old, _)| old.into_iter().map(|x| x.id).collect())
                                 .unwrap_or_default();
                             for item in &v {
-                                if item.is_short || item.is_live || item.is_upcoming || known.contains(&item.id) {
+                                if (item.is_short && !auto_download_shorts) || item.is_live || item.is_upcoming || known.contains(&item.id) {
                                     continue;
                                 }
                                 PENDING_AUTO_DOWNLOADS.lock().unwrap().push(item.clone());
