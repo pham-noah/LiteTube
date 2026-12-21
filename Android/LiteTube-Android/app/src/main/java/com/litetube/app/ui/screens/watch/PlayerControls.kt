@@ -70,6 +70,11 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowRight
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.ModeComment
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -148,6 +153,10 @@ fun PlayerControls(
     onSwipeRelease: () -> Unit = {},
     /** Fullscreen: tapping the title opens the description beside the video, as on YouTube. */
     onTitleClick: () -> Unit = {},
+    /** Opens the comments (or live chat) panel; null hides the comments button. */
+    onComments: (() -> Unit)? = null,
+    /** Enters picture-in-picture; null hides the PiP button. */
+    onTogglePip: (() -> Unit)? = null,
 ) {
     val appActions = com.litetube.app.ui.LocalActions.current
     val container = com.litetube.app.ui.LocalContainer.current
@@ -197,6 +206,36 @@ fun PlayerControls(
     var seekTick by remember { mutableIntStateOf(0) }
     var holding by remember { mutableStateOf(false) }
     var swipe by remember { mutableStateOf<Pair<ImageVector, Float>?>(null) }
+    // Flow's overlay_lock_mode_enabled: when locked, only the unlock button responds.
+    var controlsLocked by remember { mutableStateOf(false) }
+    var sleepMenuOpen by remember { mutableStateOf(false) }
+    // Sleep timer quick menu (the overlay button when enabled in settings).
+    if (sleepMenuOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { sleepMenuOpen = false },
+            title = { Text("Sleep timer", color = Color.White) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    listOf(0 to "Off", 10 to "10 minutes", 15 to "15 minutes", 20 to "20 minutes", 30 to "30 minutes", 45 to "45 minutes", 60 to "60 minutes", -1 to "End of video").forEach { (mins, label) ->
+                        Text(
+                            label, color = Color.White,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                manager.setSleepTimer(mins); sleepMenuOpen = false; interaction++
+                                appActions.toast(if (mins == 0) "Sleep timer off" else "Sleep timer: $label")
+                            }.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { sleepMenuOpen = false }) {
+                    Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                }
+            },
+            containerColor = Color(0xE6101010),
+        )
+    }
     val step = settings.doubleTapSeekSec
 
     // Auto-hide while playing.
@@ -536,7 +575,11 @@ fun PlayerControls(
                         }
                     } else Spacer(Modifier.weight(1f))
                     // Autoplay switch, captions and settings: the top-right of YouTube's player, on one pill.
-                    Row(
+                    if (controlsLocked) {
+                        Box(Modifier.padding(end = 6.dp)) {
+                            CircleButton(Icons.Rounded.LockOpen, "Unlock controls", 40.dp) { controlsLocked = false; interaction++ }
+                        }
+                    } else Row(
                         Modifier.padding(end = 6.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(ControlBg).padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -582,6 +625,21 @@ fun PlayerControls(
                                 modifier = Modifier.size(22.dp),
                             )
                         }
+                    }
+                    if (settings.overlaySleeptimerEnabled) IconButton(onClick = { interaction++; sleepMenuOpen = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            Icons.Outlined.Bedtime, "Sleep timer",
+                            tint = Color.White.copy(alpha = if (state.sleepAt > 0 || state.sleepAtEnd) 1f else 0.85f), modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    if (settings.overlayCommentsEnabled && onComments != null) IconButton(onClick = { interaction++; onComments?.invoke() }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Outlined.ModeComment, "Comments", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    if (settings.overlayPipEnabled && onTogglePip != null) IconButton(onClick = { interaction++; onTogglePip?.invoke() }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Outlined.PictureInPictureAlt, "Picture-in-picture", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    if (settings.overlayLockModeEnabled) IconButton(onClick = { interaction++; controlsLocked = true; appActions.toast("Controls locked — tap the lock to unlock") }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.Lock, "Lock controls", tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                     IconButton(onClick = { interaction++; onOpenSettings() }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White, modifier = Modifier.size(22.dp)) }
                     }

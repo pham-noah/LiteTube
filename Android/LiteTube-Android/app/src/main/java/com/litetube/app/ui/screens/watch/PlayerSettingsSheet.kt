@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Headphones
@@ -101,14 +102,44 @@ fun PlayerSettingsSheet(
                             state.selectedQuality == 0 -> "Auto" + (state.playingQuality.takeIf { it > 0 }?.let { " (${it}p)" } ?: "")
                             else -> "${state.selectedQuality}p"
                         }
+                        val container = com.litetube.app.ui.LocalContainer.current
+                        // Flow's sheet layout: Video / Playback / Audio / Captions / Overlay / Display.
+                        SectionTitle("Video", isLandscape)
                         if (!state.audioOnly && state.qualities.isNotEmpty()) MenuRow(Icons.Outlined.Tune, "Quality", qualityLabel, isLandscape) { page = Page.Quality }
+                        SectionTitle("Playback", isLandscape)
                         if (state.current?.isLive != true) MenuRow(Icons.Outlined.Speed, "Playback speed", if (state.speed == 1f) "Normal" else Format.speed(state.speed), isLandscape) { page = Page.Speed }
+                        ToggleRow(Icons.Outlined.Loop, "Loop video", state.loop, isLandscape) { manager.setLoop(it) }
+                        if (state.current?.isLive != true) {
+                            val cfg2 = com.litetube.app.ui.LocalContainer.current.settings.current
+                            val autoplayScope = rememberCoroutineScope()
+                            Row(Modifier.fillMaxWidth().clickable { val v = !cfg2.autoplayNext; autoplayScope.launch { container.settings.set(com.litetube.app.data.prefs.K.autoplayNext, v) } }.padding(horizontal = 20.dp, vertical = if (isLandscape) 2.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.SkipNext, null)
+                                Spacer(Modifier.width(20.dp))
+                                Text("Autoplay next", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Switch(checked = cfg2.autoplayNext, onCheckedChange = { v -> autoplayScope.launch { container.settings.set(com.litetube.app.data.prefs.K.autoplayNext, v) } }, modifier = if (isLandscape) Modifier.scale(0.8f) else Modifier)
+                            }
+                        }
+                        if (state.segments.isNotEmpty()) {
+                            val cfg3 = com.litetube.app.ui.LocalContainer.current.settings.current
+                            val sbScope = rememberCoroutineScope()
+                            Row(Modifier.fillMaxWidth().clickable { val v = !cfg3.sbEnabled; sbScope.launch { container.settings.set(com.litetube.app.data.prefs.K.sbEnabled, v) } }.padding(horizontal = 20.dp, vertical = if (isLandscape) 2.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Tune, null)
+                                Spacer(Modifier.width(20.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("SponsorBlock on this video", style = MaterialTheme.typography.bodyLarge)
+                                    Text("${state.segments.size} segments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(checked = cfg3.sbEnabled, onCheckedChange = { v -> sbScope.launch { container.settings.set(com.litetube.app.data.prefs.K.sbEnabled, v) } }, modifier = if (isLandscape) Modifier.scale(0.8f) else Modifier)
+                            }
+                        }
+                        if (state.audioTracks.size > 1) {
+                            SectionTitle("Audio", isLandscape)
+                            MenuRow(Icons.AutoMirrored.Outlined.VolumeUp, "Audio track", state.audioTracks.firstOrNull { it.id == state.selectedAudio }?.label ?: "Default", isLandscape) { page = Page.Audio }
+                        }
+                        SectionTitle("Captions", isLandscape)
                         MenuRow(Icons.Outlined.ClosedCaption, "Captions", state.captions.firstOrNull { it.id == state.selectedCaption }?.label ?: state.externalCaption?.label ?: if (state.captions.isEmpty()) "Unavailable" else "Off", isLandscape) {
                             page = Page.Captions
                         }
-                        if (state.audioTracks.size > 1) MenuRow(Icons.AutoMirrored.Outlined.VolumeUp, "Audio track", state.audioTracks.firstOrNull { it.id == state.selectedAudio }?.label ?: "Default", isLandscape) { page = Page.Audio }
-                        // Voice-over dub: how quiet the original gets while a cue speaks.
-                        val container = com.litetube.app.ui.LocalContainer.current
                         val sheetScope = rememberCoroutineScope()
                         val voVolume = container.settings.current.voiceOverOriginalVolume
                         var voVol by remember { mutableFloatStateOf(voVolume) }
@@ -128,18 +159,19 @@ fun PlayerSettingsSheet(
                                 valueRange = 0f..1f,
                             )
                         }
-                        ToggleRow(Icons.Outlined.Loop, "Loop video", state.loop, isLandscape) { manager.setLoop(it) }
-                        if (state.current?.isLive != true) ToggleRow(Icons.Outlined.Headphones, "Audio only", state.audioOnly, isLandscape) { manager.setAudioOnly(it); onDismiss() }
-                        ToggleRow(Icons.Outlined.AspectRatio, "Zoom to fill", zoom, isLandscape) { onZoom(it) }
+                        SectionTitle("Overlay controls", isLandscape)
                         MenuRow(Icons.Outlined.Bedtime, "Sleep timer", when {
                             state.sleepAtEnd -> "End of video"
                             state.sleepAt > 0 -> "${((state.sleepAt - System.currentTimeMillis()) / 60_000 + 1)} min left"
                             else -> "Off"
                         }, isLandscape) { page = Page.Sleep }
-                        ToggleRow(Icons.Outlined.Info, "Stats for nerds", showStats, isLandscape) { onStats(it); onDismiss() }
                         if (container.settings.current.sbSubmitEnabled && container.settings.current.sbEnabled) {
                             MenuRow(Icons.Outlined.Tune, "Submit segment here", "30s sponsor from now", isLandscape) { manager.submitSegmentAtPlayhead(); onDismiss() }
                         }
+                        SectionTitle("Display", isLandscape)
+                        if (state.current?.isLive != true) ToggleRow(Icons.Outlined.Headphones, "Audio only", state.audioOnly, isLandscape) { manager.setAudioOnly(it); onDismiss() }
+                        ToggleRow(Icons.Outlined.AspectRatio, "Zoom to fill", zoom, isLandscape) { onZoom(it) }
+                        ToggleRow(Icons.Outlined.Info, "Stats for nerds", showStats, isLandscape) { onStats(it); onDismiss() }
                     }
                     Page.Quality -> {
                         Header("Quality", isLandscape) { page = Page.Main }
@@ -245,6 +277,11 @@ fun PlayerSettingsSheet(
             }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(title: String, compact: Boolean = false) {
+    Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = if (compact) 4.dp else 8.dp))
 }
 
 @Composable

@@ -513,6 +513,11 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                         if (settings.keepPlayingAfterSwipe) { onClosed() } else { manager.stop(); onClosed() }
                     }
                     if (p > 0.6f) {
+                        val pipCtx = androidx.compose.ui.platform.LocalContext.current
+                        val pipActions = com.litetube.app.ui.LocalActions.current
+                        var pipActivity: android.app.Activity? = null
+                        run { var c: android.content.Context = pipCtx; while (c is android.content.ContextWrapper) { if (c is android.app.Activity) { pipActivity = c; break }; c = c.baseContext } }
+                        val pipAspect = state.aspectRatio.coerceIn(0.42f, 2.39f)
                         PlayerControls(
                             manager, state, fs,
                             onToggleFullscreen = { sheet.fullscreen = !sheet.fullscreen },
@@ -545,6 +550,19 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                                     onSave = onSave,
                                     onMore = { moreVideos = true },
                                 )
+                            },
+                            onComments = {
+                                val target = if (state.details?.isLive == true) WatchPanel.LiveChat else WatchPanel.Comments
+                                sheet.panel = if (sheet.panel == target) null else target
+                            },
+                            onTogglePip = {
+                                runCatching {
+                                    val params = android.app.PictureInPictureParams.Builder()
+                                        .setAspectRatio(android.util.Rational((pipAspect * 1000).toInt(), 1000))
+                                        .build()
+                                    pipActivity?.enterPictureInPictureMode(params)
+                                        ?: error("no activity")
+                                }.onFailure { pipActions.toast("Picture-in-picture isn't available") }
                             },
                             modifier = Modifier.alpha(((p - 0.6f) / 0.4f).coerceIn(0f, 1f)),
                         )

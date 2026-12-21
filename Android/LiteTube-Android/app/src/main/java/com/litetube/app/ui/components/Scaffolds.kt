@@ -126,7 +126,7 @@ fun AppLogo(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(6.dp))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append("Stream ") }
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append("Lite") }
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("Tube") }
             },
             fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp,
