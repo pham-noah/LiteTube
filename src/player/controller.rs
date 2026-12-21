@@ -233,6 +233,13 @@ pub struct Player {
     pub audio_track: Option<String>,
     /// "Stats for nerds" overlay
     pub show_stats: bool,
+    /// sleep timer: pause once the current video ends (Flow's player setting);
+    /// cleared when the video changes or the timer fires
+    pub sleep_after_current: bool,
+    /// caption timing offset in seconds (positive delays the captions)
+    pub(crate) caption_delay: f64,
+    /// pending sleep-timer countdown, so the timer task dies with the video change
+    sleep_tick: Option<Task<()>>,
 }
 
 impl EventEmitter<PlayerEvent> for Player {}
@@ -335,20 +342,57 @@ fn loudness_gain_db(loudness_db: Option<f64>) -> Option<f64> {
     loudness_db.filter(|db| db.is_finite() && *db > 0.0).map(|db| -db.min(24.0))
 }
 
+/// Both directions, capped in both ways: quiet tracks are raised toward the
+/// reference too, so the video sits at one level throughout. This is Flow's
+/// "Stable Volume". Cap stays at 24 dB so a bad value cannot silence or clip.
+fn stable_gain_db(loudness_db: Option<f64>) -> Option<f64> {
+    loudness_db
+        .filter(|db| db.is_finite() && *db != 0.0)
+        .map(|db| -db.clamp(-24.0, 24.0))
+}
+
+/// Shortens stretches of silence at the edges of the audio (Flow's "Skip
+/// silence"). `seconds` is the amount trimmed from each edge, capped so a
+/// stored value cannot swallow a video. Returns the mpv `silenceremove`
+/// parameters, or an empty string when off.
+fn silence_trim_filter(seconds: u32) -> String {
+    if seconds == 0 {
+        return String::new();
+    }
+    let s = seconds.min(5);
+    format!("silenceremove=start_periods=1:start_threshold=-50:start_silence={s}:stop_periods=1:stop_threshold=-50:stop_silence={s}")
+}
+
 /// mpv `af` chain: the equalizer preset plus optional static loudness gain.
-/// The gain goes last so it also tames boosts from the equalizer.
+/// The gain goes last so it also tames boosts from the equalizer; the silence
+/// trim sits first so it sees the raw track.
 fn audio_filter(eq: &str, normalize: bool, loudness_db: Option<f64>) -> String {
+    audio_filter_opts(eq, normalize, false, 0, loudness_db)
+}
+
+fn audio_filter_opts(eq: &str, normalize: bool, stable: bool, trim_silence: u32, loudness_db: Option<f64>) -> String {
     let eq = eq_filter(eq);
+    let gain = if stable {
+        stable_gain_db(loudness_db)
+    } else {
+        loudness_gain_db(loudness_db)
+    };
     let volume = normalize
-        .then(|| loudness_gain_db(loudness_db))
+        .then(|| gain)
         .flatten()
         .map(|db| format!("volume={db:.2}dB"));
-    match (eq.is_empty(), volume) {
-        (true, None) => String::new(),
-        (false, None) => eq.to_string(),
-        (true, Some(v)) => v,
-        (false, Some(v)) => format!("{eq},{v}"),
+    let trim = silence_trim_filter(trim_silence);
+    let mut parts: Vec<&str> = Vec::new();
+    if !trim.is_empty() {
+        parts.push(&trim);
     }
+    if !eq.is_empty() {
+        parts.push(eq);
+    }
+    if let Some(v) = &volume {
+        parts.push(v);
+    }
+    parts.join(",")
 }
 
 #[cfg(test)]
@@ -369,7 +413,7 @@ mod sponsorblock_skip_tests {
 
 #[cfg(test)]
 mod audio_filter_tests {
-    use super::{audio_filter, eq_filter};
+    use super::{audio_filter, audio_filter_opts, eq_filter, silence_trim_filter, stable_gain_db};
 
     #[test]
     fn builds_the_filter_chain_for_every_combination() {
@@ -394,6 +438,30 @@ mod audio_filter_tests {
         assert!(!crate::store::Settings::default().normalize_volume);
         let old: crate::store::Settings = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
         assert!(!old.normalize_volume);
+    }
+
+    #[test]
+    fn stable_volume_moves_both_ways_and_is_capped() {
+        assert_eq!(stable_gain_db(Some(7.5)), Some(-7.5));
+        assert_eq!(stable_gain_db(Some(-4.0)), Some(4.0));
+        assert_eq!(stable_gain_db(Some(-40.0)), Some(24.0));
+        assert_eq!(stable_gain_db(Some(0.0)), None);
+        assert_eq!(stable_gain_db(None), None);
+        assert_eq!(stable_gain_db(Some(f64::NAN)), None);
+        // quiet tracks stay untouched without stable volume
+        assert_eq!(audio_filter("flat", true, Some(-4.0)), "");
+        assert_eq!(audio_filter_opts("flat", true, true, 0, Some(-4.0)), "volume=4.00dB");
+        assert_eq!(audio_filter_opts("flat", false, true, 0, Some(-4.0)), "");
+    }
+
+    #[test]
+    fn silence_trim_only_when_requested_and_capped() {
+        assert_eq!(silence_trim_filter(0), "");
+        let one = silence_trim_filter(1);
+        assert!(one.starts_with("silenceremove="), "{one}");
+        assert_eq!(silence_trim_filter(9), silence_trim_filter(5));
+        assert!(audio_filter_opts("flat", false, false, 2, None).starts_with("silenceremove="));
+        assert_eq!(audio_filter_opts("flat", false, false, 2, None), silence_trim_filter(2));
     }
 }
 
@@ -480,6 +548,9 @@ impl Player {
             channel_id: None,
             audio_track: None,
             show_stats: false,
+            sleep_after_current: false,
+            caption_delay: 0.0,
+            sleep_tick: None,
         }
         .with_cx(cx)
     }
@@ -650,7 +721,7 @@ impl Player {
             ("volume-max", "150"),
             ("hr-seek", "yes"),
             ("force-seekable", "yes"),
-            ("audio-client-name", "Stream Tube"),
+            ("audio-client-name", "LiteTube"),
             ("sub-font-size", "42"),
             ("sub-border-size", "2.5"),
             ("sub-auto", "no"),
@@ -675,7 +746,7 @@ impl Player {
         let mut opts_owned: Vec<(String, String)> = opts.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
         opts_owned.push((
             "af".into(),
-            audio_filter(&s.eq_preset, s.normalize_volume, self.streams.as_ref().and_then(|i| i.loudness_db)),
+            audio_filter_opts(&s.eq_preset, s.normalize_volume, s.stable_volume, s.trim_silence, self.streams.as_ref().and_then(|i| i.loudness_db)),
         ));
         opts_owned.push(("vf".into(), rotation_filter(self.rotation).into()));
         // Embedded libmpv can have no default cache directory.
@@ -982,6 +1053,15 @@ impl Player {
         }
         self.eof = true;
         self.time = position;
+        if self.sleep_after_current {
+            // the sleep timer fires: stop here instead of looping or autoplaying on
+            self.sleep_after_current = false;
+            self.sleep_tick = None;
+            self.finish_playback_history();
+            self.set_paused(true, cx);
+            cx.notify();
+            return;
+        }
         if looping {
             self.eof = false;
             self.save_progress(true);
@@ -1368,6 +1448,9 @@ impl Player {
     }
 
     pub fn play_with_pause(&mut self, video: VideoItem, start: Option<f64>, start_paused: bool, cx: &mut Context<Self>) {
+        // a new video ends any sleep timer armed for the previous one
+        self.sleep_after_current = false;
+        self.sleep_tick = None;
         self.rotation = rotation_for_video(self.video.as_ref().map(|current| current.id.as_str()), &video.id, self.rotation);
         self.remember_played(&video);
         self.autoplay_next = None;
@@ -1657,7 +1740,7 @@ impl Player {
         let s = store::settings_snapshot();
         // The static loudness offset and per-video rotation belong to this video,
         // so refresh both filter chains before a new file starts.
-        mpv.set("af", &audio_filter(&s.eq_preset, s.normalize_volume, info.loudness_db));
+        mpv.set("af", &audio_filter_opts(&s.eq_preset, s.normalize_volume, s.stable_volume, s.trim_silence, info.loudness_db));
         mpv.set("vf", rotation_filter(self.rotation));
         let is_short = self.video.as_ref().is_some_and(|v| v.is_short) && !info.is_live;
         let selection = streams::playback_stream(
@@ -1769,6 +1852,9 @@ impl Player {
     fn apply_caption_style(&self) {
         let Some(mpv) = &self.mpv else { return };
         let s = store::settings_snapshot();
+        // caption timing offset (Flow's subtitle timing): applied to mpv, which
+        // also moves what `sub-text` reports to the overlay, so both agree
+        mpv.set("sub-delay", &format!("{:.3}", s.caption_delay_ms as f64 / 1000.0));
         mpv.set("sub-font-size", &s.caption_size.clamp(CAPTION_SIZE_MIN, CAPTION_SIZE_MAX).to_string());
         mpv.set("sub-font", caption_font(&s.caption_font));
         mpv.set("sub-bold", "yes");
@@ -1841,7 +1927,7 @@ impl Player {
             m.set("hwdec", store::hwdec_value(&s.hwdec));
             m.set(
                 "af",
-                &audio_filter(&s.eq_preset, s.normalize_volume, self.streams.as_ref().and_then(|i| i.loudness_db)),
+                &audio_filter_opts(&s.eq_preset, s.normalize_volume, s.stable_volume, s.trim_silence, self.streams.as_ref().and_then(|i| i.loudness_db)),
             );
         }
         if let Some(m) = &self.mpv {
@@ -2095,6 +2181,38 @@ impl Player {
         self.set_paused(p, cx);
     }
 
+    /// Sleep timer: pause when the current video ends (Flow's player setting).
+    /// Arming stops the countdown task of any previous video; `on_ended` honours
+    /// the flag and clears it.
+    pub fn set_sleep_after_current(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.sleep_after_current = on;
+        self.sleep_tick = None;
+        cx.notify();
+    }
+
+    /// Pauses playback once `after` has elapsed, if a video is playing.
+    pub fn sleep_at(&mut self, after: std::time::Duration, cx: &mut Context<Self>) {
+        self.sleep_after_current = true;
+        self.sleep_tick = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(after).await;
+            let _ = this.update(cx, |p, cx| {
+                if p.sleep_after_current {
+                    p.set_paused(true, cx);
+                }
+            });
+        }));
+        cx.notify();
+    }
+
+    pub fn set_caption_delay(&mut self, ms: i32, cx: &mut Context<Self>) {
+        self.caption_delay = ms as f64 / 1000.0;
+        if let Some(m) = &self.mpv {
+            m.set("sub-delay", &format!("{:.3}", self.caption_delay));
+        }
+        store::update_settings(|s| s.caption_delay_ms = ms);
+        cx.notify();
+    }
+
     pub fn set_paused(&mut self, p: bool, cx: &mut App) {
         if !p && store::settings_snapshot().resume_playback {
             if let Some(position) = self.updated_position_while_paused() {
@@ -2332,7 +2450,7 @@ impl Player {
         if let Some(m) = &self.mpv {
             m.set(
                 "af",
-                &audio_filter(preset, s.normalize_volume, self.streams.as_ref().and_then(|i| i.loudness_db)),
+                &audio_filter_opts(preset, s.normalize_volume, s.stable_volume, s.trim_silence, self.streams.as_ref().and_then(|i| i.loudness_db)),
             );
         }
         let p = if EQ_PRESETS.iter().any(|&(k, _, _)| k == preset) { preset } else { "flat" };
@@ -2607,7 +2725,7 @@ impl Player {
 
     pub fn screenshot(&mut self, cx: &mut Context<Self>) {
         if let Some(m) = &self.mpv {
-            let dir = dirs::picture_dir().unwrap_or_else(std::env::temp_dir).join("Stream Tube");
+            let dir = dirs::picture_dir().unwrap_or_else(std::env::temp_dir).join("LiteTube");
             let _ = std::fs::create_dir_all(&dir);
             let name = format!(
                 "{}-{}.png",
@@ -3320,7 +3438,7 @@ fn rotation_for_video(current_id: Option<&str>, next_id: &str, rotation: u16) ->
 
 /// mpv `vf` chain for per-video rotation.
 ///
-/// Stream Tube renders through libmpv's software render API (`"sw"`), whose
+/// LiteTube renders through libmpv's software render API (`"sw"`), whose
 /// `libswscale` path does not apply VO-level `video-rotate`. Rotating in `vf`
 /// transforms the decoded frame before rendering, updates `dwidth`/`dheight`
 /// for aspect layout, and keeps subtitles upright.

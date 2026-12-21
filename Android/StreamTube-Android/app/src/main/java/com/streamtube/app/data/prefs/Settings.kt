@@ -113,6 +113,12 @@ data class AppSettings(
     val captionLanguage: String = "",
     val captionScale: Float = 1f,
     val captionBackground: Boolean = true,
+    /** caption timing offset in ms (positive delays captions); Flow's subtitle timing */
+    val captionDelayMs: Int = 0,
+    /** raise quiet videos toward the reference too (Flow's Stable Volume) */
+    val stableVolume: Boolean = false,
+    /** seconds of silence trimmed from the audio edges, 0 = off (Flow's Skip silence) */
+    val trimSilenceSec: Int = 0,
     // Voice-over (internal TTS)
     val voiceOverLanguage: String = "ru",
     val voiceOverRate: Float = 1f,
@@ -218,6 +224,9 @@ object K {
     val captionLanguage = stringPreferencesKey("caption_language")
     val captionScale = floatPreferencesKey("caption_scale")
     val captionBackground = booleanPreferencesKey("caption_background")
+    val captionDelayMs = intPreferencesKey("caption_delay_ms")
+    val stableVolume = booleanPreferencesKey("stable_volume")
+    val trimSilenceSec = intPreferencesKey("trim_silence_sec")
     val voiceOverLanguage = stringPreferencesKey("voiceover_language")
     val voiceOverRate = floatPreferencesKey("voiceover_rate")
     val voiceOverOriginalVolume = floatPreferencesKey("voiceover_original_volume")
@@ -326,6 +335,9 @@ fun Preferences.toSettings(): AppSettings {
         captionLanguage = this[K.captionLanguage] ?: d.captionLanguage,
         captionScale = this[K.captionScale] ?: d.captionScale,
         captionBackground = this[K.captionBackground] ?: d.captionBackground,
+        captionDelayMs = this[K.captionDelayMs] ?: d.captionDelayMs,
+        stableVolume = this[K.stableVolume] ?: d.stableVolume,
+        trimSilenceSec = this[K.trimSilenceSec] ?: d.trimSilenceSec,
         voiceOverLanguage = this[K.voiceOverLanguage] ?: d.voiceOverLanguage,
         voiceOverRate = this[K.voiceOverRate] ?: d.voiceOverRate,
         voiceOverOriginalVolume = this[K.voiceOverOriginalVolume] ?: d.voiceOverOriginalVolume,

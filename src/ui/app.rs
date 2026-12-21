@@ -2397,9 +2397,9 @@ impl AppView {
                                 .text_xs()
                                 .text_color(p.text3)
                                 .child(if own_browser {
-                                    t("Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. Stream Tube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.")
+                                    t("Videos you watch in LiteTube then show in your YouTube history, and your phone and TV resume them where you stopped. LiteTube only reads the YouTube cookies of your own Firefox profile; your tabs and sign-ins are left alone.")
                                 } else {
-                                    t("Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. The window uses its own empty profile, which is deleted afterwards.")
+                                    t("Videos you watch in LiteTube then show in your YouTube history, and your phone and TV resume them where you stopped. The window uses its own empty profile, which is deleted afterwards.")
                                 }.to_string()),
                         )
                         .child(
@@ -3090,9 +3090,9 @@ impl AppView {
     fn format_window_title(page_title: &str) -> String {
         let trimmed = page_title.trim();
         if trimmed.is_empty() {
-            "Stream Tube".into()
+            "LiteTube".into()
         } else {
-            format!("{trimmed} - Stream Tube")
+            format!("{trimmed} - LiteTube")
         }
     }
 
@@ -4951,7 +4951,7 @@ impl AppView {
         }
         let has_installer = cfg!(windows) && rel.asset.is_some();
         let size = rel.asset.as_ref().map(|a| a.size).filter(|s| *s > 0).map(|s| format!("{:.0} MB", s as f64 / 1_048_576.0));
-        let version = rel.name.trim_start_matches("Stream Tube").trim().trim_start_matches('v').to_string();
+        let version = rel.name.trim_start_matches("LiteTube").trim_start_matches("Stream Tube").trim().trim_start_matches('v').to_string();
         let accent = crate::ui::app_icon::icon_accent(store::settings_snapshot().accent);
         let [c0, _, c2] = crate::ui::app_icon::accent_stops(accent);
         let mut meta = vec![tf!("You have {0}", crate::updater::current_version())];
@@ -5009,7 +5009,7 @@ impl AppView {
                     .child(icon("sparkles").size_3p5().text_color(white()))
                     .child(t("New version")),
             )
-            .child(div().text_3xl().font_weight(FontWeight::BOLD).text_color(white()).child(format!("Stream Tube {version}")))
+            .child(div().text_3xl().font_weight(FontWeight::BOLD).text_color(white()).child(format!("LiteTube {version}")))
             .child(div().text_sm().text_color(hsla(0., 0., 1., 0.85)).child(meta.join(", ")));
 
         let mut body = div().flex().flex_col().gap_4().p_6();
@@ -5067,7 +5067,7 @@ impl AppView {
                                 ),
                         ),
                     )
-                    .child(div().text_xs().text_color(p.text2).child(t("Stream Tube restarts by itself when it's done."))),
+                    .child(div().text_xs().text_color(p.text2).child(t("LiteTube restarts by itself when it's done."))),
             );
             return div().flex().flex_col().child(hero).child(body).into_any_element();
         }
@@ -5465,7 +5465,7 @@ impl Render for AppView {
         if std::mem::take(&mut self.rebuild_page) {
             crate::ui::slot::clear_slot(cx);
             self.page = build_page(&self.route, window, cx);
-            window.set_window_title(&format!("{} - Stream Tube", self.route.title()));
+            window.set_window_title(&format!("{} - LiteTube", self.route.title()));
         } else if std::mem::take(&mut self.reload_page) {
             // account changed: feeds that depend on it are rebuilt (the watch page keeps playing)
             if matches!(self.route, Route::Home | Route::Subscriptions | Route::Channels) {
@@ -6137,10 +6137,10 @@ mod tab_session_tests {
 
     #[::core::prelude::v1::test]
     fn format_window_title_formats_non_empty_and_fallback() {
-        assert_eq!(AppView::format_window_title("My Video Title"), "My Video Title - Stream Tube");
-        assert_eq!(AppView::format_window_title("  My Channel  "), "My Channel - Stream Tube");
-        assert_eq!(AppView::format_window_title(""), "Stream Tube");
-        assert_eq!(AppView::format_window_title("   "), "Stream Tube");
+        assert_eq!(AppView::format_window_title("My Video Title"), "My Video Title - LiteTube");
+        assert_eq!(AppView::format_window_title("  My Channel  "), "My Channel - LiteTube");
+        assert_eq!(AppView::format_window_title(""), "LiteTube");
+        assert_eq!(AppView::format_window_title("   "), "LiteTube");
     }
 
     #[::core::prelude::v1::test]

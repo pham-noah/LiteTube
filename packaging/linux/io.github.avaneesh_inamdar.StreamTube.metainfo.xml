@@ -3,11 +3,11 @@
   <id>io.github.avaneesh_inamdar.StreamTube</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Stream Tube</name>
+  <name>LiteTube</name>
   <summary>A fast native YouTube client without ads</summary>
   <description>
     <p>
-      Stream Tube is a native desktop YouTube client. It plays videos directly through
+      LiteTube is a native desktop YouTube client. It plays videos directly through
       libmpv, so there are no ads, and it skips sponsor reads with SponsorBlock.
     </p>
     <ul>
@@ -18,8 +18,8 @@
     </ul>
   </description>
   <launchable type="desktop-id">streamtube.desktop</launchable>
-  <url type="homepage">https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop</url>
-  <url type="bugtracker">https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/issues</url>
+  <url type="homepage">https://github.com/pham-noah/LiteTube</url>
+  <url type="bugtracker">https://github.com/pham-noah/LiteTube/issues</url>
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/Avaneesh-Inamdar/Stream-Tube-Desktop/main/docs/screenshots/home.png</image>

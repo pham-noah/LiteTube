@@ -11,7 +11,7 @@ import os
 from PIL import Image, ImageDraw
 
 ACCENTS = [0xFF0033, 0xF0307E, 0xAB47BC, 0x3EA6FF, 0x00BFA5, 0x2BA640, 0xFFA000]
-BRAND = 0xF0307E
+BRAND = 0x00A896
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "accent")
 S = 1024  # drawn large, scaled down for smooth edges
 
@@ -32,7 +32,7 @@ def hsl_shift(c, dh, sk, lk):
 
 def stops(accent):
     if accent == BRAND:
-        return [rgb(0xFF5A5F), rgb(0xF0307E), rgb(0x7A3CF5)]
+        return [rgb(0x2EC4B6), rgb(0x00A896), rgb(0x028090)]
     return [hsl_shift(accent, -12, 1.0, 1.18), rgb(accent), hsl_shift(accent, 32, 0.95, 0.72)]
 
 

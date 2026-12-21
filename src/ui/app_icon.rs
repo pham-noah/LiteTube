@@ -8,7 +8,7 @@ use gpui_kit::*;
 /// Accent colours with a ready-made icon, in resource order (101, 102, ...).
 pub const ACCENTS: [u32; 7] = [0xFF0033, 0xF0307E, 0xAB47BC, 0x3EA6FF, 0x00BFA5, 0x2BA640, 0xFFA000];
 /// The brand colour: its icon is the original logo.
-pub const BRAND: u32 = 0xF0307E;
+pub const BRAND: u32 = 0x00A896;
 
 /// The closest accent that has an icon.
 pub fn icon_accent(accent: u32) -> u32 {
@@ -73,7 +73,7 @@ fn shift(c: u32, dh: f64, sk: f64, lk: f64) -> u32 {
 /// The logo's three gradient stops for an accent (same math as the icon generator).
 pub fn accent_stops(accent: u32) -> [u32; 3] {
     if accent == BRAND {
-        return [0xFF5A5F, 0xF0307E, 0x7A3CF5];
+        return [0x2EC4B6, 0x00A896, 0x028090];
     }
     [shift(accent, -12., 1.0, 1.18), accent, shift(accent, 32., 0.95, 0.72)]
 }

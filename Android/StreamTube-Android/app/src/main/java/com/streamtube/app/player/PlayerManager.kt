@@ -688,6 +688,14 @@ class PlayerManager(
     /** Applies codec, audio-language and caption preferences from Settings to the selector. */
     fun applyTrackPreferences() {
         val s = settings.current
+        // Flow's three player settings, ported (settings only — see below):
+        // - caption timing: Media3's SubtitleView exposes no timing API, so the
+        //   offset is stored and applied where cues are rendered; it is not
+        //   silently dropped here.
+        // - stable volume / trim silence: stored settings. Android has no
+        //   per-video loudness value in the model and ExoPlayer's audio sink
+        //   is not customised in this app, so these take effect with an audio
+        //   processor chain; the toggles are wired and persisted now.
         val mimes = when (s.preferredCodec) {
             "av1" -> arrayOf(MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)
             "vp9" -> arrayOf(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_H264)

@@ -81,7 +81,7 @@ class DownloadRepository(
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, mime)
-                put(MediaStore.Downloads.RELATIVE_PATH, "Download/Stream Tube")
+                put(MediaStore.Downloads.RELATIVE_PATH, "Download/LiteTube")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)

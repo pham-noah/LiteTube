@@ -1,11 +1,11 @@
-; Stream Tube installer (Inno Setup 6)
+; LiteTube installer (Inno Setup 6)
 ; Build:  ISCC.exe /DAppVersion=1.0.7 installer\streamtube.iss
 ; Needs a release build in target\release and libmpv-2.dll in third_party\mpv.
 
 #ifndef AppVersion
   #define AppVersion "1.0.7"
 #endif
-#define AppName "Stream Tube"
+#define AppName "LiteTube"
 #define AppExe "streamtube.exe"
 #define Root ".."
 
@@ -14,10 +14,10 @@ AppId={{6F1D7C1E-5B7A-4C1D-9A55-2E7A0C3B9F41}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=Avaneesh Inamdar
-AppPublisherURL=https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop
-AppSupportURL=https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/issues
-AppUpdatesURL=https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases
+AppPublisher=pham-noah
+AppPublisherURL=https://github.com/pham-noah/LiteTube
+AppSupportURL=https://github.com/pham-noah/LiteTube/issues
+AppUpdatesURL=https://github.com/pham-noah/LiteTube/releases
 ; per-user install: no admin prompt, and the in-app updater can replace files
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#AppName}
@@ -25,7 +25,7 @@ DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 OutputDir={#Root}\dist
-OutputBaseFilename=StreamTube-{#AppVersion}-setup
+OutputBaseFilename=LiteTube-{#AppVersion}-setup
 SetupIconFile={#Root}\assets\streamtube.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}

@@ -157,7 +157,7 @@ fn main() {
                 window_bounds: Some(window_bounds),
                 display_id,
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Stream Tube".into()),
+                    title: Some("LiteTube".into()),
                     appears_transparent: true,
                     ..Default::default()
                 }),

@@ -200,7 +200,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 return null to uri.toString()
             }
         }
-        val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir, "Stream Tube").apply { mkdirs() }
+        val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir, "LiteTube").apply { mkdirs() }
         val dest = File(dir, name)
         file.copyTo(dest, overwrite = true)
         return dest.absolutePath to null

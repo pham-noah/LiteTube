@@ -1570,12 +1570,14 @@ fn context_items(player: &Entity<Player>, pip: bool, cx: &App) -> Vec<crate::ui:
     let looping = pl.loop_video;
     let ab_a = pl.ab_a;
     let ab_b = pl.ab_b;
+    let sleep_after = pl.sleep_after_current;
+    let caption_delay_ms = store::settings_snapshot().caption_delay_ms;
     let stats = pl.show_stats;
     let live = pl.is_live();
     let can_step = pl.video.is_some() && !pl.loading && !pl.audio_only;
     let fill = ui.windowed;
     let debug = {
-        let mut lines = vec![format!("Stream Tube {}", crate::updater::current_version())];
+        let mut lines = vec![format!("LiteTube {}", crate::updater::current_version())];
         lines.extend(pl.stats().into_iter().map(|(k, v)| format!("{k}: {v}")));
         lines.join("\n")
     };
@@ -1679,6 +1681,53 @@ fn context_items(player: &Entity<Player>, pip: bool, cx: &App) -> Vec<crate::ui:
         items.push(MenuItem::new("copy", translate("Copy title"), move |_, cx| {
             crate::ui::copy_text_to_clipboard(title.clone(), cx);
         }));
+    }
+    // sleep timer (Flow's player setting): pause once this video ends, or after
+    // a chosen span; choosing a span pauses that far from now
+    {
+        let sleep_player = player.clone();
+        items.push(
+            MenuItem::new("moon", translate("Sleep timer: end of video"), move |_, cx| {
+                sleep_player.update(cx, |p, cx| {
+                    let on = !p.sleep_after_current;
+                    p.set_sleep_after_current(on, cx);
+                    crate::ui::toast(cx, if on { translate("Sleep timer on: pauses at the end of this video") } else { translate("Sleep timer off") });
+                });
+            })
+            .checked(sleep_after),
+        );
+        for (label, mins) in [("15 minutes", 15u64), ("30 minutes", 30), ("1 hour", 60)] {
+            let player = player.clone();
+            items.push(MenuItem::new("timer", tf!("Sleep timer: {0}", label), move |_, cx| {
+                player.update(cx, |p, cx| {
+                    p.sleep_at(std::time::Duration::from_secs(mins * 60), cx);
+                    crate::ui::toast(cx, tf!("Sleep timer: pausing in {0}", label));
+                });
+            }));
+        }
+    }
+    // caption timing (Flow's subtitle timing): shift captions earlier or later
+    {
+        let cap_player = player.clone();
+        let label = if caption_delay_ms == 0 {
+            translate("Caption timing: on time").to_string()
+        } else if caption_delay_ms > 0 {
+            tf!("Caption timing: {0} ms late", caption_delay_ms)
+        } else {
+            tf!("Caption timing: {0} ms early", -caption_delay_ms)
+        };
+        items.push(MenuItem::new("captions", label, move |_, cx| {
+            cap_player.update(cx, |p, cx| p.set_caption_delay(0, cx));
+        }));
+        for (label, ms) in [("100 ms earlier", -100i32), ("100 ms later", 100), ("250 ms earlier", -250), ("250 ms later", 250)] {
+            let player = player.clone();
+            items.push(MenuItem::new("timer", tf!("Captions {0}", label), move |_, cx| {
+                player.update(cx, |p, cx| {
+                    let next = (store::settings_snapshot().caption_delay_ms + ms).clamp(-2000, 2000);
+                    p.set_caption_delay(next, cx);
+                });
+            }));
+        }
     }
     let music = crate::ui::music::on(cx);
     items.push(

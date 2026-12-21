@@ -162,6 +162,7 @@ pub struct Settings {
     /// "outline-shadow", "outline", "shadow" or "none"
     pub caption_edge: String,
     pub caption_align: String,
+    pub caption_delay_ms: i32,
     pub controls_hide_ms: u64,
     pub show_storyboard: bool,
     // SponsorBlock account (private ID, used for voting)
@@ -224,6 +225,13 @@ pub struct Settings {
     pub read_ahead: bool,
     /// turn loud videos down to YouTube's static loudness reference
     pub normalize_volume: bool,
+    /// raise quiet videos too, so the whole video sits at the reference level
+    /// (the "Stable Volume" of Flow's player settings) instead of only capping loud peaks
+    #[serde(default)]
+    pub stable_volume: bool,
+    /// trim stretches of silence at the start and end of the audio (0 = trim nothing)
+    #[serde(default)]
+    pub trim_silence: u32,
     /// keep the tab bar visible even when only one tab is open
     pub always_show_tab_bar: bool,
     /// hide local playlists in the "Save to playlist" menu when signed in (#335)
@@ -363,11 +371,13 @@ impl Default for Settings {
             picture_button: false,
             read_ahead: false,
             normalize_volume: false,
+            stable_volume: false,
+            trim_silence: 0,
             always_show_tab_bar: false,
             only_youtube_playlists_in_save: false,
             delete_installer_after_update: true,
             download_dir: dirs::download_dir()
-                .map(|d| d.join("Stream Tube").to_string_lossy().into_owned())
+                .map(|d| d.join("LiteTube").to_string_lossy().into_owned())
                 .unwrap_or_default(),
             download_dir_chosen: false,
             download_format: "1080".into(),
@@ -385,6 +395,7 @@ impl Default for Settings {
             caption_bg_opacity: 75,
             caption_edge: "outline-shadow".into(),
             caption_align: "center".into(),
+            caption_delay_ms: 0,
             controls_hide_ms: 2500,
             show_storyboard: true,
             sb_user_id: String::new(),
@@ -616,11 +627,18 @@ fn system_data_dir() -> PathBuf {
         return d;
     }
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    let d = base.join("StreamTube");
-    // carry over data from the app's previous name
-    let old = base.join("Ferrotube");
-    if !d.exists() && old.exists() {
-        let _ = std::fs::rename(&old, &d);
+    let d = base.join("LiteTube");
+    // carry over data from the app's previous names: rename the old folder in
+    // place when the new one is absent; otherwise leave a copy in place and
+    // let the existing merge below (streamtube.db) pick what it can.
+    if !d.exists() {
+        for old_name in ["StreamTube", "Ferrotube"] {
+            let old = base.join(old_name);
+            if old.exists() {
+                let _ = std::fs::rename(&old, &d);
+                break;
+            }
+        }
     }
     let _ = std::fs::create_dir_all(&d);
     make_private(&d);
@@ -2121,10 +2139,17 @@ pub fn sync_autostart() {
             const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
             let mut cmd = std::process::Command::new("reg");
             match (on, exe) {
-                (true, Some(exe)) => cmd.args(["add", KEY, "/v", "Stream Tube", "/t", "REG_SZ", "/f", "/d"]).arg(format!("\"{}\" {}", exe.display(), AUTOSTART_ARG)),
-                _ => cmd.args(["delete", KEY, "/v", "Stream Tube", "/f"]),
+                (true, Some(exe)) => cmd.args(["add", KEY, "/v", "LiteTube", "/t", "REG_SZ", "/f", "/d"]).arg(format!("\"{}\" {}", exe.display(), AUTOSTART_ARG)),
+                _ => cmd.args(["delete", KEY, "/v", "LiteTube", "/f"]),
             };
             let _ = cmd.creation_flags(0x0800_0000).output(); // CREATE_NO_WINDOW
+            // drop the value under the previous name so it does not linger
+            if matches!(on, false) {
+                let _ = std::process::Command::new("reg")
+                    .args(["delete", KEY, "/v", "Stream Tube", "/f"])
+                    .creation_flags(0x0800_0000)
+                    .output();
+            }
         });
     }
 }
