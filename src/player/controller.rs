@@ -187,6 +187,9 @@ pub struct Player {
     /// when the ambient colour last changed (see `MpvEvent::Frame`)
     ambient_at: std::time::Instant,
     pub caption: Option<usize>,
+    /// an external subtitle file added for this video (Flow's "add subtitle file");
+    /// cleared when the video changes, kept across in-player track picks
+    pub external_caption: Option<(String, String)>,
     pub queue: Vec<VideoItem>,
     pub queue_pos: Option<usize>,
     pub(crate) autoplay_next: Option<VideoItem>,
@@ -512,6 +515,7 @@ impl Player {
             muted_by_sb: false,
             ambient_at: std::time::Instant::now(),
             caption: None,
+            external_caption: None,
             queue: Vec::new(),
             queue_pos: None,
             autoplay_next: None,
@@ -1451,6 +1455,8 @@ impl Player {
         // a new video ends any sleep timer armed for the previous one
         self.sleep_after_current = false;
         self.sleep_tick = None;
+        // and drops its added subtitle file: it belongs to the previous video
+        self.external_caption = None;
         self.rotation = rotation_for_video(self.video.as_ref().map(|current| current.id.as_str()), &video.id, self.rotation);
         self.remember_played(&video);
         self.autoplay_next = None;
@@ -1960,6 +1966,11 @@ impl Player {
         self.apply_caption_style();
         let (Some(mpv), Some(info)) = (&self.mpv, &self.streams) else { return };
         let _ = mpv.command(&["sub-remove"]);
+        // an added subtitle file wins over the built-in tracks until removed
+        if let Some((path, title)) = self.external_caption.clone() {
+            let _ = mpv.command(&["sub-add", &path, "select", &title, "ext"]);
+            return;
+        }
         if let Some(c) = self.caption.and_then(|i| info.captions.get(i)) {
             let translated = translated_caption(c, &crate::store::settings_snapshot().caption_translate);
             let c = translated.as_ref().unwrap_or(c);
@@ -1978,6 +1989,8 @@ impl Player {
     }
 
     pub fn set_caption(&mut self, idx: Option<usize>, cx: &mut Context<Self>) {
+        // picking a built-in track (or Off) drops the added subtitle file
+        self.external_caption = None;
         self.caption = idx;
         self.apply_caption();
         if let Some(i) = idx {
@@ -2210,6 +2223,26 @@ impl Player {
             m.set("sub-delay", &format!("{:.3}", self.caption_delay));
         }
         store::update_settings(|s| s.caption_delay_ms = ms);
+        cx.notify();
+    }
+
+    /// Adds a subtitle file from disk for this video and selects it (Flow's
+    /// "Add subtitle file"). The file name becomes the track title.
+    pub fn add_external_caption(&mut self, path: &str, cx: &mut Context<Self>) {
+        let title = std::path::Path::new(path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "External subtitles".to_string());
+        self.external_caption = Some((path.to_string(), title));
+        self.apply_caption();
+        cx.notify();
+    }
+
+    /// Drops the added subtitle file and returns to the built-in tracks.
+    pub fn remove_external_caption(&mut self, cx: &mut Context<Self>) {
+        self.external_caption = None;
+        self.apply_caption();
         cx.notify();
     }
 

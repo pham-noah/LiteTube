@@ -2133,6 +2133,7 @@ impl PlayerView {
         let pl_audio_only = pl.audio_only;
         let bar_speed_button = store::settings_snapshot().speed_button;
         let bar_picture_button = store::settings_snapshot().picture_button;
+        let bar_frame_buttons = store::settings_snapshot().frame_step_buttons;
         let has_captions = pl.streams.as_ref().map(|s| !s.captions.is_empty()).unwrap_or(false);
         let storyboard = pl.storyboard.clone();
         let st = store::settings_snapshot();
@@ -2411,6 +2412,26 @@ impl PlayerView {
                 let pp = pp.clone();
                 move |_, _, cx| pp.update(cx, |p, cx| p.toggle_pause_with_feedback(cx))
             }))
+            .when(bar_frame_buttons && !narrow && !pl_audio_only && !is_live, |d| {
+                // Flow's frame-step buttons: pause (if playing) and step one frame;
+                // the same keys as the menu, as buttons next to play
+                d.child(ctl_btn("c-frame-prev", "chevron-left").tooltip(control_tip("Previous frame", ",")).on_click({
+                    let pp = pp.clone();
+                    move |_, _, cx| pp.update(cx, |p, cx| {
+                        if !p.paused { p.set_paused(true, cx); }
+                        p.frame_step(false);
+                        cx.notify();
+                    })
+                }))
+                .child(ctl_btn("c-frame-next", "chevron-right").tooltip(control_tip("Next frame", ".")).on_click({
+                    let pp = pp.clone();
+                    move |_, _, cx| pp.update(cx, |p, cx| {
+                        if !p.paused { p.set_paused(true, cx); }
+                        p.frame_step(true);
+                        cx.notify();
+                    })
+                }))
+            })
             .when(has_next, |d| {
                 let playback = self.player.clone();
                 d.child(ctl_btn("c-next", "skip-forward").tooltip(control_tip("Next", "SHIFT+n")).on_click(move |_, window, cx| {
@@ -3108,6 +3129,7 @@ impl PlayerView {
                 let cur = pl.caption;
                 let tracks = pl.streams.as_ref().map(|s| s.captions.clone()).unwrap_or_default();
                 let auto_label = translate(" (auto-generated)");
+                let external = pl.external_caption.clone();
                 panel = panel
                     .child(header("Subtitles/CC", Menu::Main, cx))
                     .child(row("cap-opts".into(), Some("settings"), translate("Options").into(), Some(String::new()), false).on_click(cx.listener(|t, _, _, cx| {
@@ -3137,6 +3159,41 @@ impl PlayerView {
                                 store::update_settings(|s| s.caption_translate.clear());
                                 t.player.update(cx, |p, cx| p.set_caption(Some(i), cx));
                             })),
+                    );
+                }
+                // Flow's "Add subtitle file": a subtitle file from disk for this video
+                let ext_title = external.as_ref().map(|(_, title)| title.clone());
+                panel = panel.child(
+                    row("cap-add-ext".into(), Some("upload"), translate("Add subtitle file…").into(), ext_title.clone(), external.is_some()).on_click(cx.listener(move |t, _, _, cx| {
+                        let rx = cx.prompt_for_paths(PathPromptOptions {
+                            files: true,
+                            directories: false,
+                            multiple: false,
+                            prompt: Some(translate("Choose a subtitle file").into()),
+                        });
+                        cx.spawn(async move |this, cx| {
+                            if let Ok(Ok(Some(paths))) = rx.await {
+                                if let Some(path) = paths.into_iter().next() {
+                                    let _ = this.update(cx, |view, cx| {
+                                        view.menu = None;
+                                        view.player.update(cx, |p, cx| {
+                                            p.add_external_caption(&path.to_string_lossy(), cx);
+                                        });
+                                        cx.notify();
+                                    });
+                                }
+                            }
+                        })
+                        .detach();
+                    })),
+                );
+                if let Some((_, title)) = &external {
+                    let title = title.clone();
+                    panel = panel.child(
+                        row("cap-remove-ext".into(), Some("x"), tf!("Remove {0}", title), None, false).on_click(cx.listener(|t, _, _, cx| {
+                            t.menu = None;
+                            t.player.update(cx, |p, cx| p.remove_external_caption(cx));
+                        })),
                     );
                 }
             }

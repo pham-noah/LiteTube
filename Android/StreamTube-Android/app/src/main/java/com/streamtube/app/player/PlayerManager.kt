@@ -17,9 +17,14 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.streamtube.app.data.LibraryRepository
 import com.streamtube.app.data.YouTubeRepository
@@ -92,6 +97,10 @@ data class PlayerState(
     val voiceOverLanguages: List<String> = emptyList(),
     /** Set when the feature cannot run here: no captions, no installed TTS voice, live stream. */
     val voiceOverError: String? = null,
+    /** An external subtitle file added for this video (Flow's "add subtitle file"). */
+    val externalCaption: com.streamtube.app.data.model.CaptionTrack? = null,
+    /** Set when an added subtitle file cannot be played or read. */
+    val externalCaptionError: String? = null,
 ) {
     val hasNext: Boolean get() = queueIndex < queue.lastIndex || (details?.related?.any { it is VideoItem } == true)
     val hasPrevious: Boolean get() = queueIndex > 0
@@ -390,12 +399,86 @@ class PlayerManager(
     )
 
     private fun prepare(details: VideoDetails, startMs: Long) {
-        val source = MediaSources.build(details, _state.value.audioOnly)
+        val pos = player.currentPosition.coerceAtLeast(0)
+        val playing = player.playWhenReady
+        val base = MediaSources.build(details, _state.value.audioOnly)
+        val ext = _state.value.externalCaption
+        val source = if (ext != null) {
+            val mime = when {
+                ext.url.endsWith(".srt", true) || ext.mimeType.contains("srt", true) -> MimeTypes.APPLICATION_SUBRIP
+                ext.url.endsWith(".ass", true) || ext.url.endsWith(".ssa", true) || ext.mimeType.contains("ass", true) -> MimeTypes.APPLICATION_TTML
+                else -> MimeTypes.TEXT_VTT
+            }
+            val sub = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(ext.url))
+                .setMimeType(mime)
+                .setLanguage(ext.language.ifBlank { null })
+                .setLabel(ext.label.ifBlank { null })
+                .setSelectionFlags(0)
+                .setRoleFlags(C.ROLE_FLAG_SUBTITLE)
+                .setId("external-caption")
+                .build()
+            val single = SingleSampleMediaSource.Factory(subtitleDataSourceFactory())
+                .setTrackId("external-caption")
+                .createMediaSource(sub, C.TIME_UNSET)
+            MergingMediaSource(true, base, single)
+        } else base
         player.setMediaSource(source, startMs)
         player.repeatMode = if (_state.value.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = playing
         _state.update { it.copy(loading = false) }
+        if (ext != null) {
+            val t = player.currentTracks
+            val g = t.groups.firstOrNull { gg -> gg.type == C.TRACK_TYPE_TEXT && (0 until gg.length).any { gg.getTrackFormat(it).id == "external-caption" } }
+            if (g != null) {
+                trackSelector.setParameters(trackSelector.buildUponParameters().clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).addOverride(TrackSelectionOverride(g.mediaTrackGroup, 0)))
+                _state.update { it.copy(selectedCaption = g.mediaTrackGroup.id, externalCaptionError = null) }
+            } else {
+                _state.update { it.copy(externalCaptionError = "That subtitle file could not be read") }
+            }
+        }
+        // keep position across the reload (addExternalCaption captures it before)
+        if (ext != null && pos > 0) player.seekTo(pos)
+    }
+
+    private fun subtitleDataSourceFactory(): DataSource.Factory =
+        DefaultDataSource.Factory(context, FileDataSource.Factory())
+
+    /** Adds a subtitle file from disk for this video (Flow's "add subtitle file"). */
+    fun addExternalCaption(uri: android.net.Uri) {
+        val d = _state.value.details ?: return
+        val label = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.ifBlank { null }
+            ?: "External subtitles"
+        val ext = uri.toString().substringAfterLast('.', "").lowercase()
+        val mime = when (ext) {
+            "srt" -> MimeTypes.APPLICATION_SUBRIP
+            "vtt" -> MimeTypes.TEXT_VTT
+            "ass", "ssa" -> MimeTypes.APPLICATION_TTML
+            else -> try {
+                val u = uri.toString()
+                if (u.contains(".srt", true)) MimeTypes.APPLICATION_SUBRIP
+                else if (u.contains(".ass", true) || u.contains(".ssa", true)) MimeTypes.APPLICATION_TTML
+                else MimeTypes.TEXT_VTT
+            } catch (_: Exception) { MimeTypes.TEXT_VTT }
+        }
+        val track = com.streamtube.app.data.model.CaptionTrack(
+            url = uri.toString(), language = "", label = label, autoGenerated = false, mimeType = mime,
+        )
+        val pos = player.currentPosition.coerceAtLeast(0)
+        val playing = player.playWhenReady
+        _state.update { it.copy(externalCaption = track, externalCaptionError = null) }
+        prepare(d, pos)
+        player.playWhenReady = playing
+    }
+
+    /** Drops the added subtitle file and returns to the built-in tracks. */
+    fun removeExternalCaption() {
+        val d = _state.value.details ?: return
+        val pos = player.currentPosition.coerceAtLeast(0)
+        val playing = player.playWhenReady
+        _state.update { it.copy(externalCaption = null, externalCaptionError = null) }
+        prepare(d, pos)
+        player.playWhenReady = playing
     }
 
     private suspend fun loadSegments(id: String) {

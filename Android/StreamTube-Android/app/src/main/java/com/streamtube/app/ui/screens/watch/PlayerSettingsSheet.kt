@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.streamtube.app.player.PlayerManager
 import com.streamtube.app.player.PlayerState
@@ -100,8 +103,8 @@ fun PlayerSettingsSheet(
                         }
                         if (!state.audioOnly && state.qualities.isNotEmpty()) MenuRow(Icons.Outlined.Tune, "Quality", qualityLabel, isLandscape) { page = Page.Quality }
                         if (state.current?.isLive != true) MenuRow(Icons.Outlined.Speed, "Playback speed", if (state.speed == 1f) "Normal" else Format.speed(state.speed), isLandscape) { page = Page.Speed }
-                        MenuRow(Icons.Outlined.ClosedCaption, "Captions", state.captions.firstOrNull { it.id == state.selectedCaption }?.label ?: if (state.captions.isEmpty()) "Unavailable" else "Off", isLandscape) {
-                            if (state.captions.isNotEmpty()) page = Page.Captions
+                        MenuRow(Icons.Outlined.ClosedCaption, "Captions", state.captions.firstOrNull { it.id == state.selectedCaption }?.label ?: state.externalCaption?.label ?: if (state.captions.isEmpty()) "Unavailable" else "Off", isLandscape) {
+                            page = Page.Captions
                         }
                         if (state.audioTracks.size > 1) MenuRow(Icons.AutoMirrored.Outlined.VolumeUp, "Audio track", state.audioTracks.firstOrNull { it.id == state.selectedAudio }?.label ?: "Default", isLandscape) { page = Page.Audio }
                         // Voice-over dub: how quiet the original gets while a cue speaks.
@@ -156,9 +159,34 @@ fun PlayerSettingsSheet(
                         }
                     }
                     Page.Captions -> {
+                        val context = LocalContext.current
                         Header("Captions", isLandscape) { page = Page.Main }
-                        Choice("Off", null, state.selectedCaption == null, isLandscape) { manager.selectCaption(null); onDismiss() }
+                        val subtitleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                            if (uri != null) {
+                                runCatching {
+                                    context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                manager.addExternalCaption(uri)
+                            }
+                        }
+                        Choice("Off", null, state.selectedCaption == null && state.externalCaption == null, isLandscape) { manager.selectCaption(null); onDismiss() }
                         state.captions.forEach { c -> Choice(c.label, null, state.selectedCaption == c.id, isLandscape) { manager.selectCaption(c.id); onDismiss() } }
+                        // Flow's "Add subtitle file": a subtitle file from disk for this video
+                        state.externalCaption?.let { ext ->
+                            Choice(ext.label, "added", true, isLandscape) { onDismiss() }
+                            Choice("Remove ${ext.label}", null, false, isLandscape) { manager.removeExternalCaption(); onDismiss() }
+                        }
+                        state.externalCaptionError?.let { err ->
+                            Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clickable { subtitleLauncher.launch(arrayOf("*/*")) }.padding(horizontal = 20.dp, vertical = if (isLandscape) 8.dp else 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.ClosedCaption, null)
+                            Spacer(Modifier.width(20.dp))
+                            Text("Add subtitle file…", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        }
                     }
                     Page.Audio -> {
                         Header("Audio track", isLandscape) { page = Page.Main }

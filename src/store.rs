@@ -221,6 +221,9 @@ pub struct Settings {
     pub speed_button: bool,
     /// the Picture button on the player bar
     pub picture_button: bool,
+    /// previous/next frame buttons on the player bar (Flow's frame-step buttons)
+    #[serde(default)]
+    pub frame_step_buttons: bool,
     /// buffer about 20 minutes ahead instead of 40 seconds
     pub read_ahead: bool,
     /// turn loud videos down to YouTube's static loudness reference
@@ -369,6 +372,7 @@ impl Default for Settings {
             picture_extra: [0; 3],
             speed_button: false,
             picture_button: false,
+            frame_step_buttons: false,
             read_ahead: false,
             normalize_volume: false,
             stable_volume: false,
