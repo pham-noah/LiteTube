@@ -525,6 +525,10 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                             onOpenSettings = { showSettings = true },
                             onOpenChapters = { sheet.panel = WatchPanel.Chapters },
                             onTitleClick = { if (state.details != null) sheet.panel = if (sheet.panel == WatchPanel.Description) null else WatchPanel.Description },
+                            onSwipeRight = {
+                                val target = if (state.details?.isLive == true) WatchPanel.LiveChat else WatchPanel.Comments
+                                if (sheet.panel != target) sheet.panel = target
+                            },
                             onSwipeDrag = { v ->
                                 val canExit = moreVideos || settings.swipeToDismissFullscreen
                                 val canMore = !moreVideos && state.details?.related?.any { it is com.litetube.app.data.model.VideoItem } == true

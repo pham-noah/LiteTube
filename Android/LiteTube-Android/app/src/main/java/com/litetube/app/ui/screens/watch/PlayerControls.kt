@@ -153,6 +153,8 @@ fun PlayerControls(
     onSwipeRelease: () -> Unit = {},
     /** Fullscreen: tapping the title opens the description beside the video, as on YouTube. */
     onTitleClick: () -> Unit = {},
+    /** Fullscreen: a right swipe opens comments when that gesture option is on. */
+    onSwipeRight: (() -> Unit)? = null,
     /** Opens the comments (or live chat) panel; null hides the comments button. */
     onComments: (() -> Unit)? = null,
     /** Enters picture-in-picture; null hides the PiP button. */
@@ -261,6 +263,7 @@ fun PlayerControls(
     val latestSwipeDown by rememberUpdatedState(onSwipeDown)
     val latestSwipeDrag by rememberUpdatedState(onSwipeDrag)
     val latestSwipeRelease by rememberUpdatedState(onSwipeRelease)
+    val latestSwipeRight by rememberUpdatedState(onSwipeRight)
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Gesture layer.
@@ -461,8 +464,38 @@ fun PlayerControls(
                     } else Modifier
                 )
                 .then(
+                    // Optional right swipe: opens comments and takes precedence over seek scrubbing.
+                    if (fullscreen && settings.swipeRightOpensComments && onSwipeRight != null) Modifier.pointerInput(settings.swipeRightOpensComments) {
+                        var startedRight = false
+                        var fired = false
+                        var distance = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                val w = size.width.toFloat()
+                                startedRight = offset.x > w * 0.55f
+                                fired = false
+                                distance = 0f
+                            },
+                            onDragEnd = { if (startedRight && fired) { latestSwipeRight?.invoke(); interaction++ } },
+                            onDragCancel = { },
+                            onHorizontalDrag = { change, dx ->
+                                if (startedRight && dx > 0f) {
+                                    change.consume()
+                                    distance += dx
+                                    val threshold = 64.dp.toPx()
+                                    if (!fired && distance >= threshold) {
+                                        fired = true
+                                        latestSwipeRight?.invoke()
+                                        interaction++
+                                    }
+                                }
+                            },
+                        )
+                    } else Modifier
+                )
+                .then(
                     // Flow's seek_swipe_gestures_enabled: horizontal drag scrubs (preview, seek on end).
-                    if (fullscreen && settings.swipeGesturesEnabled && settings.seekSwipeGesturesEnabled) Modifier.pointerInput(settings.seekSwipeGesturesEnabled, settings.swipeGesturesEnabled) {
+                    if (fullscreen && settings.swipeGesturesEnabled && settings.seekSwipeGesturesEnabled && !settings.swipeRightOpensComments) Modifier.pointerInput(settings.seekSwipeGesturesEnabled, settings.swipeGesturesEnabled, settings.swipeRightOpensComments) {
                         var seekAccum = 0f
                         var seekBase = 0L
                         detectHorizontalDragGestures(

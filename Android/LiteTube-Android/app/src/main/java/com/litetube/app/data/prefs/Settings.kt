@@ -371,6 +371,7 @@ data class AppSettings(
 ) {
     // Body property (not a ctor param): AppSettings is near the JVM 255-arg limit.
     var overlayVoiceOverEnabled: Boolean = false
+    var swipeRightOpensComments: Boolean = false
     // Tier 2 overflow: body properties (the JVM caps constructor params at 255).
     /** Flow's deep_flow start stamp (ms); 0 = not started. Expiry is computed from it. */
     var deepFlowStartedAtMs: Long = 0L
@@ -688,6 +689,7 @@ val channelGroups = stringSetPreferencesKey("channel_groups")
     val lockScreenPlayer = booleanPreferencesKey("lock_screen_player")
     val pinchZoomMode = stringPreferencesKey("pinch_zoom_mode")
     val seekSwipeGesturesEnabled = booleanPreferencesKey("seek_swipe_gestures_enabled")
+    val swipeRightOpensComments = booleanPreferencesKey("swipe_right_opens_comments")
     val chapterSkipGestureEnabled = booleanPreferencesKey("chapter_skip_gesture_enabled")
     val gestureOverlayStyle = stringPreferencesKey("gesture_overlay_style")
     val sliderStyle = stringPreferencesKey("slider_style")
@@ -1167,6 +1169,7 @@ musicVolumeSwipe = this[K.musicVolumeSwipe] ?: d.musicVolumeSwipe,
         checkUpdates = prefs[K.checkUpdates] ?: d.checkUpdates
         deleteApkAfterInstall = prefs[K.deleteApkAfterInstall] ?: d.deleteApkAfterInstall
         overlayVoiceOverEnabled = prefs[K.overlayVoiceOverEnabled] ?: d.overlayVoiceOverEnabled
+        swipeRightOpensComments = prefs[K.swipeRightOpensComments] ?: d.swipeRightOpensComments
     }
 }
 

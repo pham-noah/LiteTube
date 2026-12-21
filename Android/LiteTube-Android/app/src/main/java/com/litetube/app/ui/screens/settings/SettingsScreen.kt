@@ -533,6 +533,7 @@ private fun gestureItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Toggle("Swipe for brightness", "Swipe up or down on the left side to change brightness", "Swiping on the left side does nothing", s.swipeBrightness) { e.set(K.swipeBrightness, it) },
         PrefItem.Toggle("Swipe for volume", "Swipe up or down on the right side to change volume", "Swiping on the right side does nothing", s.swipeVolume) { e.set(K.swipeVolume, it) },
         PrefItem.Toggle("Seek swipe gestures", "Swipe sideways on the video to scrub through it", "No seek swipes", s.seekSwipeGesturesEnabled) { e.set(K.seekSwipeGesturesEnabled, it) },
+        PrefItem.Toggle("Swipe right for comments", "Swipe right in fullscreen to open the comments panel", "Right swipes still scrub the video", s.swipeRightOpensComments) { e.set(K.swipeRightOpensComments, it) },
         PrefItem.Toggle("Swipe down to exit fullscreen", "Swiping down in the middle leaves fullscreen", "Use the button to leave fullscreen", s.swipeToDismissFullscreen) { e.set(K.swipeToDismissFullscreen, it) },
         PrefItem.Toggle("More videos swipe", "Pull up in fullscreen to open more videos", "No more-videos swipe", s.moreVideosSwipeEnabled) { e.set(K.moreVideosSwipeEnabled, it) },
         PrefItem.Group("Speed gestures"),
