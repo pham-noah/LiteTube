@@ -1025,5 +1025,8 @@
   "Show “Continue watching”": "Show “Continue watching”",
   "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way",
   "Start with Windows": "Start with Windows",
-  "Open Stream Tube in the notification area when you sign in to Windows": "Open Stream Tube in the notification area when you sign in to Windows"
+  "Open Stream Tube in the notification area when you sign in to Windows": "Open Stream Tube in the notification area when you sign in to Windows",
+  "Takes effect after restart. Direct may avoid a decoder copy, but frames still reach the CPU for rendering": "重启后生效。直接模式可能省去解码器复制，但帧仍需传到 CPU 进行渲染",
+  "Auto (direct)": "自动（直接）",
+  "Auto (copy)": "自动（复制）"
 }

@@ -1025,5 +1025,8 @@
   "Show “Continue watching”": "Show “Continue watching”",
   "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way",
   "Start with Windows": "Start with Windows",
-  "Open Stream Tube in the notification area when you sign in to Windows": "Open Stream Tube in the notification area when you sign in to Windows"
+  "Open Stream Tube in the notification area when you sign in to Windows": "Open Stream Tube in the notification area when you sign in to Windows",
+  "Takes effect after restart. Direct may avoid a decoder copy, but frames still reach the CPU for rendering": "Obowiązuje po ponownym uruchomieniu. Tryb bezpośredni może uniknąć kopii w dekoderze, ale klatki i tak trafiają do CPU w celu renderowania",
+  "Auto (direct)": "Auto (bezpośrednio)",
+  "Auto (copy)": "Auto (z kopiowaniem)"
 }

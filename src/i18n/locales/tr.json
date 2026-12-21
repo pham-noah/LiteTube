@@ -1025,5 +1025,8 @@
   "Show “Continue watching”": "Show “Continue watching”",
   "A card at the top of Home and a button in the compact menu for the video you left part way": "A card at the top of Home and a button in the compact menu for the video you left part way",
   "Start with Windows": "Windows açılışında başlat",
-  "Open Stream Tube in the notification area when you sign in to Windows": "Windows'ta oturum açtığında Stream Tube'u bildirim alanında aç"
+  "Open Stream Tube in the notification area when you sign in to Windows": "Windows'ta oturum açtığında Stream Tube'u bildirim alanında aç",
+  "Takes effect after restart. Direct may avoid a decoder copy, but frames still reach the CPU for rendering": "Yeniden başlatmadan sonra etkili olur. Doğrudan mod kod çözücü kopyasını önleyebilir ama kareler yine de çizim için CPU'ya ulaşır",
+  "Auto (direct)": "Otomatik (doğrudan)",
+  "Auto (copy)": "Otomatik (kopyalı)"
 }
