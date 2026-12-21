@@ -64,6 +64,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         ensureChannel()
         setForegroundSafely(entity, 0f)
         val work = File(applicationContext.cacheDir, "dl-$id").apply { mkdirs() }
+        var keepParts = false
         return try {
             dao.progress(id, 0f, DownloadEntity.RUNNING, 0)
             val details = container.youtube.video(entity.videoId, forceRefresh = true)
@@ -117,14 +118,19 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             notifyDone(entity, true, null)
             Result.success()
         } catch (e: CancellationException) {
-            dao.get(id)?.let { dao.update(it.copy(status = DownloadEntity.FAILED, error = "Cancelled")) }
+            val current = dao.get(id)
+            if (current?.status == DownloadEntity.PAUSED) {
+                keepParts = true
+                return Result.success()
+            }
+            current?.let { dao.update(it.copy(status = DownloadEntity.FAILED, error = "Cancelled")) }
             throw e
         } catch (e: Exception) {
             dao.get(id)?.let { dao.update(it.copy(status = DownloadEntity.FAILED, error = e.message ?: e.javaClass.simpleName)) }
             notifyDone(entity, false, e.message)
             Result.failure()
         } finally {
-            work.deleteRecursively()
+            if (!keepParts) work.deleteRecursively()
         }
     }
 
@@ -161,7 +167,13 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     /** Fetches in 8 MiB ranges (split across [threads] connections, Flow's download_threads): YouTube throttles long single requests. */
     private suspend fun fetch(s: MediaStream, out: File, threads: Int = 1, onProgress: suspend (Long) -> Unit) = withContext(Dispatchers.IO) {
-        if (threads > 1 && s.contentLength > 16L * 1024 * 1024) {
+        val existingLength = if (out.exists()) out.length() else 0L
+        // Resume: a paused download kept its partial file. Continue from the bytes
+        // already on disk when the range/thread layout still matches the stream;
+        // otherwise restart this part from byte 0.
+        val resumeFrom = if (existingLength in 1 until s.contentLength && out.name.startsWith("part")) existingLength else 0L
+        if (resumeFrom > 0L) onProgress(resumeFrom)
+        if (threads > 1 && resumeFrom == 0L && s.contentLength > 16L * 1024 * 1024) {
             val done = java.util.concurrent.atomic.AtomicLong(0)
             val sliceLen = (s.contentLength + threads - 1) / threads
             val channel = java.io.RandomAccessFile(out, "rw").channel
@@ -191,9 +203,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             return@withContext
         }
         val chunk = 8L * 1024 * 1024
-        var pos = 0L
+        var pos = resumeFrom
         val length = s.contentLength
-        FileOutputStream(out).use { fos ->
+        java.io.RandomAccessFile(out, "rw").use { raf ->
+            if (resumeFrom > 0L) raf.seek(resumeFrom) else raf.setLength(0)
             val buf = ByteArray(64 * 1024)
             while (length <= 0 || pos < length) {
                 coroutineContext.ensureActive()
@@ -207,7 +220,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
-                            fos.write(buf, 0, n)
+                            raf.write(buf, 0, n)
                             got += n
                             pos += n
                             onProgress(pos)

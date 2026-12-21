@@ -66,6 +66,9 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -599,7 +602,22 @@ fun ChaptersPanel(manager: PlayerManager, d: VideoDetails, onClose: () -> Unit) 
 
 @Composable
 fun QueuePanel(manager: PlayerManager, state: PlayerState, onClose: () -> Unit) {
+    val container = com.litetube.app.ui.LocalContainer.current
+    val actions = com.litetube.app.ui.LocalActions.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var saveName by remember { mutableStateOf<String?>(null) }
     PanelScaffold(state.queueTitle ?: "Queue", subtitle = "${state.queueIndex + 1} / ${state.queue.size}", onClose = onClose) {
+        Column {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QueueTool(Icons.Filled.Shuffle, if (state.queueShuffle) "Shuffle on" else "Shuffle", state.queueShuffle) { manager.setQueueShuffle(!state.queueShuffle) }
+            QueueTool(Icons.Filled.Repeat, if (state.queueRepeatAll) "Repeat queue on" else "Repeat queue", state.queueRepeatAll) { manager.setQueueRepeatAll(!state.queueRepeatAll) }
+            QueueTool(Icons.AutoMirrored.Filled.PlaylistAdd, "Save as playlist", false) { saveName = "New playlist" }
+            QueueTool(Icons.Outlined.ClearAll, "Clear queue", false) { manager.clearQueue(); actions.toast("Queue cleared") }
+        }
         LazyColumn(state = rememberLazyListState(initialFirstVisibleItemIndex = (state.queueIndex - 1).coerceAtLeast(0)), contentPadding = PaddingValues(vertical = 8.dp)) {
             itemsIndexed(state.queue, key = { i, v -> "$i-${v.id}" }) { i, v ->
                 // Flow's queue_swipe_left/right_action: horizontal swipe runs the action.
@@ -637,6 +655,31 @@ fun QueuePanel(manager: PlayerManager, state: PlayerState, onClose: () -> Unit) 
                 }
             }
         }
+        }
+    }
+    saveName?.let { initial ->
+        com.litetube.app.ui.components.NameDialog("Save queue as playlist", initial, "Save", onDismiss = { saveName = null }) { name ->
+            saveName = null
+            scope.launch {
+                val pid = container.library.createPlaylist(name.ifBlank { "Queue" })
+                state.queue.forEach { container.library.addToPlaylist(pid, it) }
+                actions.toast("Queue saved as playlist")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueTool(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.clip(RoundedCornerShape(18.dp)).background(bg).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 

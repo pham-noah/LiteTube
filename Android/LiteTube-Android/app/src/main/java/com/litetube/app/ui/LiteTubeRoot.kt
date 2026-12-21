@@ -221,7 +221,7 @@ fun LiteTubeRoot(container: AppContainer, hooks: ActivityHooks, links: Flow<Stri
             manager.events.collect { e ->
                 when (e) {
                     is PlayerEvent.Skipped -> actions.toast("Skipped ${e.segment.category.label.lowercase()}", "Undo") { manager.undoSkip(e) }
-                    is PlayerEvent.Message -> actions.toast(e.text)
+                    is PlayerEvent.Message -> if (e.extendSleep) actions.toast(e.text, "+5 min") { manager.extendSleepTimer(5) } else actions.toast(e.text)
                 }
             }
         }

@@ -372,6 +372,9 @@ data class AppSettings(
     // Body property (not a ctor param): AppSettings is near the JVM 255-arg limit.
     var overlayVoiceOverEnabled: Boolean = false
     var swipeRightOpensComments: Boolean = false
+    var incognito: Boolean = false
+    var sleepFadeOut: Boolean = false
+    var rememberCaptionsPerChannel: Boolean = false
     // Tier 2 overflow: body properties (the JVM caps constructor params at 255).
     /** Flow's deep_flow start stamp (ms); 0 = not started. Expiry is computed from it. */
     var deepFlowStartedAtMs: Long = 0L
@@ -517,6 +520,7 @@ object K {
     val audioOnly = booleanPreferencesKey("audio_only")
     val defaultSpeed = floatPreferencesKey("default_speed")
     val rememberSpeedPerChannel = booleanPreferencesKey("remember_speed_channel")
+    val rememberCaptionsPerChannel = booleanPreferencesKey("remember_captions_channel")
     val autoplayNext = booleanPreferencesKey("autoplay_next")
     val showEndScreens = booleanPreferencesKey("show_end_screens")
     val loop = booleanPreferencesKey("loop")
@@ -690,6 +694,8 @@ val channelGroups = stringSetPreferencesKey("channel_groups")
     val pinchZoomMode = stringPreferencesKey("pinch_zoom_mode")
     val seekSwipeGesturesEnabled = booleanPreferencesKey("seek_swipe_gestures_enabled")
     val swipeRightOpensComments = booleanPreferencesKey("swipe_right_opens_comments")
+    val incognito = booleanPreferencesKey("incognito")
+    val sleepFadeOut = booleanPreferencesKey("sleep_fade_out")
     val chapterSkipGestureEnabled = booleanPreferencesKey("chapter_skip_gesture_enabled")
     val gestureOverlayStyle = stringPreferencesKey("gesture_overlay_style")
     val sliderStyle = stringPreferencesKey("slider_style")
@@ -817,6 +823,7 @@ val musicVolumeSwipe = booleanPreferencesKey("music_volume_swipe")
     val checkUpdates = booleanPreferencesKey("check_updates")
     val deleteApkAfterInstall = booleanPreferencesKey("delete_apk_after_install")
     fun speedFor(channelUrl: String) = floatPreferencesKey("speed:" + channelUrl.substringAfterLast('/'))
+    fun captionFor(channelUrl: String) = stringSetPreferencesKey("caption:" + channelUrl.substringAfterLast('/'))
 }
 
 fun encodeSbActions(m: Map<String, SegmentAction>) = m.entries.joinToString(",") { "${it.key}:${it.value.name}" }
@@ -1170,6 +1177,9 @@ musicVolumeSwipe = this[K.musicVolumeSwipe] ?: d.musicVolumeSwipe,
         deleteApkAfterInstall = prefs[K.deleteApkAfterInstall] ?: d.deleteApkAfterInstall
         overlayVoiceOverEnabled = prefs[K.overlayVoiceOverEnabled] ?: d.overlayVoiceOverEnabled
         swipeRightOpensComments = prefs[K.swipeRightOpensComments] ?: d.swipeRightOpensComments
+        incognito = prefs[K.incognito] ?: d.incognito
+        sleepFadeOut = prefs[K.sleepFadeOut] ?: d.sleepFadeOut
+        rememberCaptionsPerChannel = prefs[K.rememberCaptionsPerChannel] ?: d.rememberCaptionsPerChannel
     }
 }
 
@@ -1200,6 +1210,10 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
     suspend fun channelSpeed(channelUrl: String): Float? = store.data.first()[K.speedFor(channelUrl)]
 
     suspend fun setChannelSpeed(channelUrl: String, speed: Float) = set(K.speedFor(channelUrl), speed)
+
+    suspend fun channelCaptions(channelUrl: String): Set<String>? = store.data.first()[K.captionFor(channelUrl)]
+
+    suspend fun setChannelCaptions(channelUrl: String, value: Set<String>) = set(K.captionFor(channelUrl), value)
 
     suspend fun resetAll() {
         store.edit { it.clear() }

@@ -105,10 +105,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import com.litetube.app.AppContainer
-import com.litetube.app.R
 import com.litetube.app.BuildConfig
+import com.litetube.app.R
 import com.litetube.app.data.backup.FullBackup
 import com.litetube.app.data.backup.SubscriptionFormats
+import com.litetube.app.data.db.DownloadEntity
 import com.litetube.app.data.prefs.AppSettings
 import com.litetube.app.data.prefs.K
 import com.litetube.app.data.prefs.SbCategory
@@ -126,8 +127,10 @@ import androidx.compose.ui.platform.LocalResources
 import com.litetube.app.util.Format
 import com.litetube.app.util.speed
 import java.util.Locale
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -446,6 +449,7 @@ private fun playerItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Group(e.context.getString(R.string.settings_group_playback)),
         floatChoice("Default speed", SPEEDS, s.defaultSpeed, { Format.speed(it) }) { e.set(K.defaultSpeed, it) },
         PrefItem.Toggle("Remember speed per channel", "Each channel keeps the speed you last used", "Every video starts at the default speed", s.rememberSpeedPerChannel) { e.set(K.rememberSpeedPerChannel, it) },
+        PrefItem.Toggle("Remember captions per channel", "Each channel keeps the caption language (and off state) you last picked", "Caption choice follows the defaults above", s.rememberCaptionsPerChannel) { e.set(K.rememberCaptionsPerChannel, it) },
         PrefItem.Toggle("Autoplay next video", "The next video in the queue or Up next plays", "Playback stops at the end", s.autoplayNext) { e.set(K.autoplayNext, it) },
         PrefItem.Toggle("End screen cards", "The creator's suggested videos and channel show over the last seconds", "End screen cards are hidden", s.showEndScreens) { e.set(K.showEndScreens, it) },
         PrefItem.Toggle("Loop videos by default", "Videos repeat", "Videos play once", s.loop) { e.set(K.loop, it) },
@@ -484,6 +488,7 @@ private fun playerItems(s: AppSettings, e: SettingsEnv): List<PrefItem> {
         PrefItem.Toggle("Resume from headphones", "Resume playback when headphones reconnect", "No auto-resume", s.resumeFromHeadphones) { e.set(K.resumeFromHeadphones, it) },
         PrefItem.Toggle("Play during calls", "Keep playing while a call is active", "Pause during calls", s.playDuringCalls) { e.set(K.playDuringCalls, it) },
         PrefItem.Toggle("Close app when sleep timer ends", "Close the app when the sleep timer ends", "App stays open", s.sleepTimerCloseAppOnExpiry) { e.set(K.sleepTimerCloseAppOnExpiry, it) },
+        PrefItem.Toggle("Fade volume before sleep timer", "Volume fades out over the last 30 seconds", "Playback cuts off at full volume", s.sleepFadeOut) { e.set(K.sleepFadeOut, it) },
         PrefItem.Toggle("Lock screen player", "Show player controls on the lock screen", "No lock-screen controls", s.lockScreenPlayer) { e.set(K.lockScreenPlayer, it) },
         PrefItem.Choice("Pitch level", listOf("Default", "Low", "High"), listOf(0f, -1f, 1f).indexOf(s.pitchLevel).coerceAtLeast(0), description = "Pitch shift applied with playback speed.") { e.set(K.pitchLevel, listOf(0f, -1f, 1f)[it]) },
         PrefItem.Choice("Speed level", listOf("Default", "Slow", "Fast"), listOf(0f, -1f, 1f).indexOf(s.speedLevel).coerceAtLeast(0), description = "Base speed offset for every video.") { e.set(K.speedLevel, listOf(0f, -1f, 1f)[it]) },
@@ -700,11 +705,67 @@ private fun downloadItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = list
     PrefItem.Toggle("Downloads storage card", "Show used space on the Downloads page", "No storage card", s.downloadsStorageCard) { e.set(K.downloadsStorageCard, it) },
     PrefItem.Toggle("Auto-download playlist additions", "Download new playlist videos automatically", "Downloads only on request", s.autoDownloadPlaylistAdditions) { e.set(K.autoDownloadPlaylistAdditions, it) },
     PrefItem.Action("Open downloads", null, Icons.AutoMirrored.Outlined.ArrowForward) { e.actions.openDownloads() },
+    PrefItem.Group("Storage on this device"),
+    PrefItem.Custom("Downloads used", "storage downloads") { StorageRows(e, StorageKind.Downloads) },
+    PrefItem.Custom("Artwork cache used", "storage cache images") { StorageRows(e, StorageKind.Artwork) },
+    PrefItem.Custom("Backups used", "storage backups") { StorageRows(e, StorageKind.Backups) },
+    PrefItem.Custom("Database used", "storage database") { StorageRows(e, StorageKind.Database) },
 )
+
+private enum class StorageKind { Downloads, Artwork, Backups, Database }
+
+@Composable
+private fun StorageRows(e: SettingsEnv, kind: StorageKind) {
+    var bytes by remember(kind) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(kind) {
+        bytes = withContext(Dispatchers.IO) {
+            val ctx = e.context
+            fun dirSize(f: java.io.File): Long = when {
+                !f.exists() -> 0L
+                f.isFile -> f.length()
+                else -> f.listFiles()?.sumOf { dirSize(it) } ?: 0L
+            }
+            when (kind) {
+                StorageKind.Downloads -> {
+                    val listed = e.c.downloads.downloads.first().filter { it.status == DownloadEntity.DONE }.sumOf { it.totalBytes }
+                    val priv = dirSize(java.io.File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir, "LiteTube"))
+                    maxOf(listed, priv)
+                }
+                StorageKind.Artwork -> dirSize(ctx.cacheDir.resolve("images"))
+                StorageKind.Backups -> dirSize(java.io.File(ctx.filesDir, "backups"))
+                StorageKind.Database -> dirSize(ctx.getDatabasePath("litetube.db")) + dirSize(ctx.getDatabasePath("litetube.db-wal")) + dirSize(ctx.getDatabasePath("litetube.db-shm"))
+            }
+        }
+    }
+    val title = when (kind) {
+        StorageKind.Downloads -> "Downloaded videos & audio"
+        StorageKind.Artwork -> "Artwork cache"
+        StorageKind.Backups -> "Automatic backups"
+        StorageKind.Database -> "Library database"
+    }
+    val summary = bytes?.let { Format.bytes(it) } ?: "Measuring…"
+    BaseRow(title, summary, onClick = null, leading = { Text("•", color = MaterialTheme.colorScheme.onSurfaceVariant) }) {
+        TextButton(onClick = {
+            e.scope.launch {
+                withContext(Dispatchers.IO) {
+                    val ctx = e.context
+                    when (kind) {
+                        StorageKind.Artwork -> ctx.cacheDir.resolve("images").deleteRecursively()
+                        StorageKind.Backups -> java.io.File(ctx.filesDir, "backups").listFiles()?.forEach { it.delete() }
+                        else -> Unit
+                    }
+                }
+                bytes = 0L
+                e.actions.toast("Cleared")
+            }
+        }) { Text("Clear") }
+    }
+}
 
 private fun privacyItems(s: AppSettings, e: SettingsEnv): List<PrefItem> = listOf(
     PrefItem.Group(e.context.getString(R.string.settings_group_watch_history)),
     PrefItem.Toggle("Save watch history", "Kept on this device, and in your YouTube history when signed in with the TV code", "Watch history is paused", s.saveWatchHistory) { e.set(K.saveWatchHistory, it) },
+    PrefItem.Toggle("Incognito", "Videos you watch now aren't added to history here or on your account", "Watching is recorded normally", s.incognito) { e.set(K.incognito, it) },
     PrefItem.Action("Clear watch history", "Removes every watched video and resume position", Icons.Outlined.DeleteOutline, destructive = true, confirm = "All watch history will be deleted. This can't be undone.") {
         e.scope.launch { e.c.library.clearHistory(); e.actions.toast("Watch history cleared") }
     },

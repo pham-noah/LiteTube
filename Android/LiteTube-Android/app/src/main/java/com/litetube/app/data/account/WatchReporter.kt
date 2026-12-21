@@ -63,7 +63,7 @@ class WatchReporter(
     private val enabled: Boolean get() {
         val s = settings.current
         // Flow's Deep Flow: scrobbling pauses unless deep_flow_scrobble is on.
-        return s.saveWatchHistory && account.tv.value != null && (!s.isDeepFlowActive() || s.deepFlowScrobble)
+        return s.saveWatchHistory && !s.incognito && account.tv.value != null && (!s.isDeepFlowActive() || s.deepFlowScrobble)
     }
 
     /** A video started playing at [position] seconds. */

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,11 @@ import kotlinx.coroutines.launch
 
 internal fun statusText(d: DownloadEntity): String = when (d.status) {
     DownloadEntity.QUEUED -> "Waiting to download…"
+    DownloadEntity.PAUSED -> buildString {
+        append("Paused")
+        if (d.progress > 0f) append(" • ${(d.progress * 100).toInt()}%")
+        if (d.totalBytes > 0) append(" of ${Format.bytes(d.totalBytes)}")
+    }
     DownloadEntity.RUNNING -> buildString {
         append("${(d.progress * 100).toInt()}%")
         if (d.totalBytes > 0) append(" of ${Format.bytes(d.totalBytes)}")
@@ -139,6 +145,8 @@ fun DownloadsScreen() {
                         onOpenExternally = { openExternally(d) },
                         onShare = { shareFile(d) },
                         onRetry = { scope.launch { c.downloads.retry(d) } },
+                        onPause = { scope.launch { c.downloads.pause(d) } },
+                        onResume = { scope.launch { c.downloads.resume(d) } },
                         onDelete = { if (dlSettings.downloadsConfirmDelete) confirmDelete = d else scope.launch { c.downloads.delete(d) } },
                     )
                 }
@@ -165,11 +173,15 @@ private fun DownloadRow(
     onOpenExternally: () -> Unit,
     onShare: () -> Unit,
     onRetry: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val done = d.status == DownloadEntity.DONE
     val failed = d.status == DownloadEntity.FAILED
+    val paused = d.status == DownloadEntity.PAUSED
+    val active = d.status == DownloadEntity.RUNNING || d.status == DownloadEntity.QUEUED
     Row(
         modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = { menu = true }).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -214,6 +226,8 @@ private fun DownloadRow(
                     DropdownMenuItem({ Text("Share file") }, { menu = false; onShare() }, leadingIcon = { Icon(Icons.Outlined.Share, null) })
                 }
                 if (failed) DropdownMenuItem({ Text("Retry") }, { menu = false; onRetry() }, leadingIcon = { Icon(Icons.Outlined.Refresh, null) })
+                if (active) DropdownMenuItem({ Text("Pause") }, { menu = false; onPause() }, leadingIcon = { Icon(Icons.Outlined.Pause, null) })
+                if (paused) DropdownMenuItem({ Text("Resume") }, { menu = false; onResume() }, leadingIcon = { Icon(Icons.Outlined.PlayArrow, null) })
                 DropdownMenuItem({ Text(if (done || failed) "Delete" else "Cancel") }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Outlined.Delete, null) })
             }
         }

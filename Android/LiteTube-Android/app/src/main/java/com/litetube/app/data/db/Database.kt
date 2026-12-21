@@ -134,6 +134,7 @@ data class DownloadEntity(
     companion object {
         const val QUEUED = "queued"
         const val RUNNING = "running"
+        const val PAUSED = "paused"
         const val MERGING = "merging"
         const val DONE = "done"
         const val FAILED = "failed"

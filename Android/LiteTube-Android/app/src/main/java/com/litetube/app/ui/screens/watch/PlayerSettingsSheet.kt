@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Loop
@@ -107,6 +109,14 @@ fun PlayerSettingsSheet(
                         SectionTitle("Video", isLandscape)
                         if (!state.audioOnly && state.qualities.isNotEmpty()) MenuRow(Icons.Outlined.Tune, "Quality", qualityLabel, isLandscape) { page = Page.Quality }
                         SectionTitle("Playback", isLandscape)
+                        val incognitoScope = rememberCoroutineScope()
+                        val incognitoOn = container.settings.current.incognito
+                        Row(Modifier.fillMaxWidth().clickable { val v = !incognitoOn; incognitoScope.launch { container.settings.set(com.litetube.app.data.prefs.K.incognito, v) } }.padding(horizontal = 20.dp, vertical = if (isLandscape) 2.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.VisibilityOff, null)
+                            Spacer(Modifier.width(20.dp))
+                            Text("Incognito (don't save history)", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Switch(checked = incognitoOn, onCheckedChange = { v -> incognitoScope.launch { container.settings.set(com.litetube.app.data.prefs.K.incognito, v) } }, modifier = if (isLandscape) Modifier.scale(0.8f) else Modifier)
+                        }
                         if (state.current?.isLive != true) MenuRow(Icons.Outlined.Speed, "Playback speed", if (state.speed == 1f) "Normal" else Format.speed(state.speed), isLandscape) { page = Page.Speed }
                         ToggleRow(Icons.Outlined.Loop, "Loop video", state.loop, isLandscape) { manager.setLoop(it) }
                         if (state.current?.isLive != true) {
@@ -160,6 +170,25 @@ fun PlayerSettingsSheet(
                             )
                         }
                         SectionTitle("Overlay controls", isLandscape)
+                        val shareContext = LocalContext.current
+                        val shareActions = com.litetube.app.ui.LocalActions.current
+                        val shareVideo = state.current
+                        MenuRow(Icons.Outlined.ContentCopy, "Copy link at timestamp", Format.position(manager.progress.value.positionMs), isLandscape) {
+                            if (shareVideo != null) {
+                                val sec = (manager.progress.value.positionMs / 1000).toInt()
+                                val url = "https://youtu.be/${shareVideo.id}?t=$sec"
+                                val clipboard = shareContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("LiteTube link", url))
+                                shareActions.toast("Link at ${Format.position(manager.progress.value.positionMs)} copied")
+                            }
+                            onDismiss()
+                        }
+                        if (shareVideo != null && !shareVideo.isLive) {
+                            MenuRow(Icons.Outlined.Headphones, "Play in background", "Audio only", isLandscape) {
+                                manager.setAudioOnly(true)
+                                onDismiss()
+                            }
+                        }
                         MenuRow(Icons.Outlined.Bedtime, "Sleep timer", when {
                             state.sleepAtEnd -> "End of video"
                             state.sleepAt > 0 -> "${((state.sleepAt - System.currentTimeMillis()) / 60_000 + 1)} min left"

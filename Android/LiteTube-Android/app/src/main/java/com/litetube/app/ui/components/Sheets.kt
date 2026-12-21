@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.NotInterested
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
@@ -82,6 +83,7 @@ internal fun VideoMenuSheet(
     val menuSettings = com.litetube.app.ui.LocalSettings.current
     // Actions run on the app scope (c.scope): each item closes the menu, which would cancel a scope of its own first.
     val resources = LocalResources.current
+    val menuContext = androidx.compose.ui.platform.LocalContext.current
     val playing = c.player.state.collectAsState().value.current != null
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -144,6 +146,19 @@ internal fun VideoMenuSheet(
                 }
             }
             MenuItem(Icons.Outlined.Share, "Share") { actions.share(video.title, video.url); onDismiss() }
+            if (!video.isLive) {
+                MenuItem(Icons.Outlined.ContentCopy, "Copy link") {
+                    val cm = menuContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("LiteTube link", video.url))
+                    actions.toast("Link copied")
+                    onDismiss()
+                }
+                MenuItem(Icons.Outlined.Headphones, "Download audio") {
+                    c.scope.launch { c.downloads.enqueue(video, audioOnly = true, quality = menuSettings.dlQuality) }
+                    actions.toast("Audio download started", "View") { actions.openDownloads() }
+                    onDismiss()
+                }
+            }
             if (!fromHistory) MenuItem(Icons.Outlined.NotInterested, "Not interested") {
                 val id = video.id
                 c.scope.launch {
@@ -158,7 +173,9 @@ internal fun VideoMenuSheet(
                 MenuItem(Icons.Outlined.Person, "Go to channel") { actions.openChannel(video.channelUrl, video.channelName); onDismiss() }
                 MenuItem(Icons.Outlined.Block, "Don't recommend channel") {
                     c.scope.launch { c.library.block(video.channelUrl, video.channelName) }
-                    actions.toast("${video.channelName} is blocked. Unblock it in Settings › Feed & content.")
+                    actions.toast("${video.channelName} is blocked. Unblock it in Settings › Feed & content.", "Undo") {
+                        c.scope.launch { c.library.unblock(video.channelUrl) }
+                    }
                     onDismiss()
                 }
             }

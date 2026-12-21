@@ -26,6 +26,7 @@ class LibraryRepository(private val db: AppDatabase, private val settings: Setti
 
     suspend fun recordWatch(v: VideoItem) {
         if (!settings.current.saveWatchHistory) return
+        if (settings.current.incognito) return
         // Flow's Deep Flow: learning paused unless history-saving was kept on.
         val s = settings.current
         if (s.isDeepFlowActive() && !s.deepFlowSaveHistory) return
@@ -47,6 +48,7 @@ class LibraryRepository(private val db: AppDatabase, private val settings: Setti
 
     suspend fun savePosition(videoId: String, positionMs: Long) {
         if (!settings.current.saveWatchHistory) return
+        if (settings.current.incognito) return
         db.history().setPosition(videoId, positionMs)
     }
 

@@ -57,6 +57,18 @@ class DownloadRepository(
         start(d.id, d.qualityLabel.removeSuffix("p").toIntOrNull() ?: settings.current.dlQuality)
     }
 
+    suspend fun pause(d: DownloadEntity) {
+        if (d.status != DownloadEntity.RUNNING && d.status != DownloadEntity.QUEUED) return
+        WorkManager.getInstance(context).cancelUniqueWork("download-${d.id}")
+        db.downloads().update(d.copy(status = DownloadEntity.PAUSED, error = null))
+    }
+
+    suspend fun resume(d: DownloadEntity) {
+        if (d.status != DownloadEntity.PAUSED) return
+        db.downloads().update(d.copy(status = DownloadEntity.QUEUED, error = null))
+        start(d.id, d.qualityLabel.removeSuffix("p").toIntOrNull() ?: settings.current.dlQuality)
+    }
+
     suspend fun delete(d: DownloadEntity) = withContext(Dispatchers.IO) {
         WorkManager.getInstance(context).cancelUniqueWork("download-${d.id}")
         d.contentUri?.let { runCatching { context.contentResolver.delete(Uri.parse(it), null, null) } }

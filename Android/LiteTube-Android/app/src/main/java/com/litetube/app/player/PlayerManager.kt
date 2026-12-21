@@ -71,6 +71,8 @@ data class PlayerState(
     val ended: Boolean = false,
     val speed: Float = 1f,
     val loop: Boolean = false,
+    val queueRepeatAll: Boolean = false,
+    val queueShuffle: Boolean = false,
     val audioOnly: Boolean = false,
     val queue: List<VideoItem> = emptyList(),
     val queueIndex: Int = 0,
@@ -130,7 +132,7 @@ internal inline fun VideoItem.playbackStartMsResumed(resumePlayback: Boolean, lo
 
 sealed interface PlayerEvent {
     data class Skipped(val segment: Segment, val fromMs: Long) : PlayerEvent
-    data class Message(val text: String) : PlayerEvent
+    data class Message(val text: String, val extendSleep: Boolean = false) : PlayerEvent
 }
 
 /**
@@ -315,6 +317,36 @@ class PlayerManager(
             val q = s.queue.toMutableList().apply { removeAt(index) }
             s.copy(queue = q, queueIndex = if (index < s.queueIndex) s.queueIndex - 1 else s.queueIndex)
         }
+    }
+
+    fun clearQueue() {
+        val s = _state.value
+        val current = s.queue.getOrNull(s.queueIndex) ?: return
+        _state.update { it.copy(queue = listOf(current), queueIndex = 0) }
+    }
+
+    fun shuffledQueue(): List<VideoItem> {
+        val s = _state.value
+        if (s.queue.size < 2) return s.queue
+        val current = s.queue.getOrNull(s.queueIndex) ?: return s.queue
+        val rest = s.queue.filterIndexed { i, _ -> i != s.queueIndex }.shuffled()
+        return listOf(current) + rest
+    }
+
+    fun setQueueShuffle(enabled: Boolean) {
+        val s = _state.value
+        if (s.queueShuffle == enabled || s.queue.size < 2) {
+            _state.update { it.copy(queueShuffle = enabled && it.queue.size >= 2) }
+            return
+        }
+        val current = s.queue.getOrNull(s.queueIndex) ?: return
+        val rest = s.queue.filterIndexed { i, _ -> i != s.queueIndex }
+        val q = if (enabled) listOf(current) + rest.shuffled() else s.queue
+        _state.update { it.copy(queue = q, queueShuffle = enabled) }
+    }
+
+    fun setQueueRepeatAll(enabled: Boolean) {
+        _state.update { it.copy(queueRepeatAll = enabled) }
     }
 
     fun moveInQueue(from: Int, to: Int) {
@@ -642,6 +674,10 @@ class PlayerManager(
         if (!settings.current.queueAutoplayEnabled) return
         // A queue or playlist goes straight on; Up next counts down first, like YouTube, and can be cancelled.
         if (s.queueIndex < s.queue.lastIndex) { next(); return }
+        if (s.queueRepeatAll && s.queue.size > 1 && s.queueIndex == s.queue.lastIndex) {
+            playQueueIndex(0)
+            return
+        }
         if (!settings.current.autoplayNext || s.upNext == null) return
         autoplayJob?.cancel()
         // Flow's `autoplay_countdown_seconds`: how long to wait (0 = the 5s default).
@@ -695,7 +731,21 @@ class PlayerManager(
 
     fun setSleepTimer(minutes: Int) {
         _state.update { it.copy(sleepAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0, sleepAtEnd = minutes == -1) }
+        player.volume = 1f
         if (minutes != 0) startTicker()
+    }
+
+    /** Extends the sleep timer by [minutes] (notification/snackbar +5 min). */
+    fun extendSleepTimer(minutes: Int = 5) {
+        val s = _state.value
+        val base = when {
+            s.sleepAt > 0 -> maxOf(s.sleepAt, System.currentTimeMillis())
+            s.sleepAtEnd -> System.currentTimeMillis()
+            else -> return
+        }
+        _state.update { it.copy(sleepAt = base + minutes * 60_000L, sleepAtEnd = false) }
+        player.volume = 1f
+        startTicker()
     }
 
     /**
@@ -883,15 +933,25 @@ class PlayerManager(
             else -> emptyArray()
         }
         val captionLang = s.captionLanguage.ifBlank { java.util.Locale.getDefault().language }
+        val channelUrl = _state.value.details?.channelUrl.orEmpty()
+        val rememberedCaptions = if (s.rememberCaptionsPerChannel && channelUrl.isNotBlank()) {
+            kotlinx.coroutines.runBlocking { settings.channelCaptions(channelUrl) }
+        } else null
+        val disabled = when {
+            rememberedCaptions != null -> rememberedCaptions.isEmpty()
+            s.captionsByDefault -> false
+            else -> _state.value.selectedCaption == null
+        }
+        val preferredLang = rememberedCaptions?.firstOrNull()?.takeIf { it.isNotBlank() } ?: captionLang
         trackSelector.setParameters(
             trackSelector.buildUponParameters()
                 .setPreferredVideoMimeTypes(*mimes)
                 .setPreferredAudioRoleFlags(if (s.forceOriginalAudio) C.ROLE_FLAG_MAIN else 0)
                 .apply { if (s.preferredAudioLanguage.isNotBlank()) setPreferredAudioLanguage(s.preferredAudioLanguage) }
-                .setPreferredTextLanguage(captionLang)
+                .setPreferredTextLanguage(preferredLang)
                 .setPreferredTextRoleFlags(C.ROLE_FLAG_SUBTITLE)
                 .setSelectUndeterminedTextLanguage(false)
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !s.captionsByDefault && _state.value.selectedCaption == null)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disabled)
                 .setAllowVideoMixedMimeTypeAdaptiveness(false)
                 .setExceedRendererCapabilitiesIfNecessary(false)
         )
@@ -984,15 +1044,25 @@ class PlayerManager(
     /** [id] null turns captions off. */
     fun selectCaption(id: String?) {
         val p = trackSelector.buildUponParameters().clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        var chosenLanguage: String? = null
         if (id == null) {
             p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             _state.update { it.copy(selectedCaption = null) }
         } else {
             val g = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.mediaTrackGroup.id == id }
             p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            if (g != null) p.addOverride(TrackSelectionOverride(g.mediaTrackGroup, 0))
+            if (g != null) {
+                p.addOverride(TrackSelectionOverride(g.mediaTrackGroup, 0))
+                chosenLanguage = (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).language }
+                    ?: g.getTrackFormat(0).language
+            }
         }
         trackSelector.setParameters(p)
+        val ch = _state.value.details?.channelUrl
+        if (settings.current.rememberCaptionsPerChannel && !ch.isNullOrBlank()) {
+            val value = if (id == null) emptySet() else setOfNotNull(chosenLanguage?.takeIf { it.isNotBlank() } ?: id)
+            scope.launch { settings.setChannelCaptions(ch, value) }
+        }
     }
 
     // ------------------------------------------------------- SponsorBlock
@@ -1076,12 +1146,18 @@ class PlayerManager(
                 }
                 if (st.sleepAt in 1..System.currentTimeMillis()) {
                     player.pause()
+                    player.volume = 1f
                     // Flow's sleep_timer_close_app_on_expiry.
                     if (settings.current.sleepTimerCloseAppOnExpiry) {
                         (context as? android.app.Activity)?.finish()
                     }
                     _state.update { it.copy(sleepAt = 0) }
-                    _events.tryEmit(PlayerEvent.Message("Sleep timer: playback paused"))
+                    _events.tryEmit(PlayerEvent.Message("Sleep timer: playback paused", extendSleep = true))
+                } else if (settings.current.sleepFadeOut && st.sleepAt > System.currentTimeMillis() && st.sleepAt - System.currentTimeMillis() <= 30_000L) {
+                    val remaining = (st.sleepAt - System.currentTimeMillis()).coerceIn(0L, 30_000L)
+                    player.volume = (remaining / 30_000f).coerceIn(0f, 1f)
+                } else if (player.volume != 1f && (st.sleepAt == 0L || !settings.current.sleepFadeOut)) {
+                    player.volume = 1f
                 }
                 if (!player.isPlaying && st.sleepAt == 0L) break
                 delay(200)
