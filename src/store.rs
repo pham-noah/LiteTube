@@ -1307,6 +1307,13 @@ fn load_setting_json<T: for<'de> Deserialize<'de>>(key: &str) -> Option<T> {
     v.and_then(|s| serde_json::from_str(&s).ok())
 }
 
+/// Best-effort save for the small kv entries whose loss should not be silent.
+fn save_setting_json_logged<T: Serialize>(key: &str, v: &T) {
+    if let Err(e) = save_setting_json(key, v) {
+        eprintln!("litetube: couldn't save {key}: {e}");
+    }
+}
+
 fn save_setting_json<T: Serialize>(key: &str, v: &T) -> Result<()> {
     db().lock().execute(
         "INSERT INTO kv(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -1332,7 +1339,7 @@ pub fn kv_get(key: &str) -> Option<String> {
 }
 
 pub fn kv_set(key: &str, v: &str) {
-    let _ = save_setting_json(key, &v);
+    save_setting_json_logged(key, &v);
 }
 
 // ───────────────────────── subscriptions & profiles ─────────────────────────
@@ -2480,7 +2487,7 @@ pub fn looks_like_paid_promotion(title: &str, description: &str) -> bool {
 /// Channels the feed refresh could not get anything from, newest failure
 /// last. Drives `hide_unplayable_subscriptions` and the Subscriptions pill.
 pub fn set_unplayable_channels(ids: &[String]) {
-    let _ = save_setting_json("unplayable_channels", &ids.to_vec());
+    save_setting_json_logged("unplayable_channels", &ids.to_vec());
 }
 
 pub fn unplayable_channels() -> Vec<String> {
