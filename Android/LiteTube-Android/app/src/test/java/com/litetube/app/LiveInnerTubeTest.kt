@@ -20,6 +20,15 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class LiveInnerTubeTest {
 
+    /** Hits live YouTube: runs only with -PliveScreens=true. */
+    private fun liveOnly() {
+        org.junit.Assume.assumeTrue(
+            "live YouTube tests are off (pass -PliveScreens=true to run them)",
+            System.getProperty("litetube.liveScreens") == "true",
+        )
+    }
+
+
     @Test fun searchFilterEncoding() {
         // Matches the desktop app's encoder: date=this week, type=video.
         assertEquals("EgQIAxAB", SearchFilters(date = 3, type = 1).encode())
@@ -29,6 +38,7 @@ class LiveInnerTubeTest {
     }
 
     @Test fun filteredSearch() = runBlocking {
+        liveOnly()
         val all = YouTubeWeb.search("lofi hip hop", SearchFilters())
         assertTrue("results", all.items.size >= 10)
         assertNotNull("continuation", all.continuation)
@@ -43,6 +53,7 @@ class LiveInnerTubeTest {
     }
 
     @Test fun shortsFeed() = runBlocking {
+        liveOnly()
         val (first, token) = YouTubeWeb.shortsFeed(null, null)
         assertTrue("shorts: $first", first.size >= 3)
         assertTrue(first.all { it.isShort && it.id.length == 11 })
@@ -54,12 +65,14 @@ class LiveInnerTubeTest {
     }
 
     @Test fun channelHome() = runBlocking {
+        liveOnly()
         val home = YouTubeWeb.channelHome("UCBJycsmduvYEL83R_U4JriQ")
         assertTrue("shelves: ${home.shelves.map { it.title }}", home.shelves.size >= 2)
         assertTrue(home.shelves.all { it.title.isNotBlank() && it.items.isNotEmpty() })
     }
 
     @Test fun commentsSortAndImages() = runBlocking {
+        liveOnly()
         val entry = YouTubeWeb.commentsEntry("q6fgVVmdpgY")
         assertNotNull(entry.token)
         val top = YouTubeWeb.comments(entry.token!!)
@@ -80,6 +93,7 @@ class LiveInnerTubeTest {
     }
 
     @Test fun tvSignInCode() = runBlocking {
+        liveOnly()
         val repo = AccountRepository(MemorySecureStore())
         val code = repo.startTvSignIn()
         assertTrue("user code ${code.userCode}", Regex("[A-Z0-9]{3,4}(-[A-Z0-9]{3,4}){2}").matches(code.userCode))

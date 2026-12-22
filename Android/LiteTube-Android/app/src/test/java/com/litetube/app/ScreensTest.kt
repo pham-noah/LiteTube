@@ -224,6 +224,14 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("screenshots/$name.png")
     }
 
+    /** Screens showing YouTube content load it live: they only run with -PliveScreens=true. */
+    private fun liveOnly() {
+        org.junit.Assume.assumeTrue(
+            "live YouTube screens are off (pass -PliveScreens=true to run them)",
+            System.getProperty("litetube.liveScreens") == "true",
+        )
+    }
+
     /** Waits for live content, polling the semantics tree. */
     private fun waitFor(timeoutMs: Long = 90_000, what: SemanticsNodeInteractionsProvider.() -> Boolean) {
         try {
@@ -620,6 +628,7 @@ class ScreensTest {
     }
 
     @Test fun searchLive() {
+        liveOnly()
         host { SearchScreen("lofi hip hop") }
         waitFor { exists(" views") || exists("subscribers") }
         settle(6000)
@@ -627,6 +636,7 @@ class ScreensTest {
     }
 
     @Test fun channelLive() {
+        liveOnly()
         host { ChannelScreen("https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ", "Marques Brownlee") }
         waitFor { exists("sections") }
         settle(6000)
@@ -634,6 +644,7 @@ class ScreensTest {
     }
 
     @Test fun playlistLive() {
+        liveOnly()
         host { PlaylistScreen("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI") }
         waitFor { exists("Play all") }
         settle(6000)
@@ -650,6 +661,7 @@ class ScreensTest {
 
     /** The TV sign-in asks Google for a real code (nothing is approved, so nothing is stored). */
     @Test fun accountCodeLive() {
+        liveOnly()
         host { com.litetube.app.ui.screens.account.AccountScreen(onWebSignIn = {}) }
         compose.onNode(hasText("Sign in with a code")).performClick()
         waitFor(60_000) { exists("youtube.com/activate") && exists("Waiting for you to approve") }
@@ -659,6 +671,7 @@ class ScreensTest {
     }
 
     @Test fun commentsLive() {
+        liveOnly()
         val ctrl = com.litetube.app.ui.screens.comments.CommentsController(kotlinx.coroutines.MainScope(), c, "dQw4w9WgXcQ")
         host {
             com.litetube.app.ui.screens.comments.CommentsSection(
@@ -698,6 +711,7 @@ class ScreensTest {
     }
 
     @Test fun shortsLive() {
+        liveOnly()
         host { com.litetube.app.ui.screens.shorts.ShortsScreen(session = null) }
         waitFor(90_000) { exists("Comments") || exists("Couldn't") }
         settle(5000)

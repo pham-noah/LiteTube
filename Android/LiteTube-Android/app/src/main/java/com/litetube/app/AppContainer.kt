@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 /** Hand-wired dependencies shared by the whole app. */
 class AppContainer(val context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val settings = SettingsRepository(context, scope)
+    val settings = SettingsRepository(context)
     val db = AppDatabase.build(context)
     val account = com.litetube.app.data.account.AccountRepository(secureStore(context))
     val youtube = YouTubeRepository(account)
@@ -114,7 +114,7 @@ class AppContainer(val context: Context) {
                 wasSignedIn = signedIn
             }
         }
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             if (settings.current.sbUserId.isBlank()) settings.set(K.sbUserId, SponsorBlock.newUserId())
         }
     }

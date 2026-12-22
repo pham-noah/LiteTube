@@ -935,7 +935,7 @@ class PlayerManager(
         val captionLang = s.captionLanguage.ifBlank { java.util.Locale.getDefault().language }
         val channelUrl = _state.value.details?.channelUrl.orEmpty()
         val rememberedCaptions = if (s.rememberCaptionsPerChannel && channelUrl.isNotBlank()) {
-            kotlinx.coroutines.runBlocking { settings.channelCaptions(channelUrl) }
+            s.channelCaptions[channelUrl.substringAfterLast('/')]
         } else null
         val disabled = when {
             rememberedCaptions != null -> rememberedCaptions.isEmpty()

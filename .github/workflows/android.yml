@@ -57,7 +57,8 @@ jobs:
         working-directory: Android/LiteTube-Android
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest --tests "com.litetube.app.AppUpdaterTest" --tests "com.litetube.app.LibraryDbTest" --tests "com.litetube.app.LogicTest" --tests "com.litetube.app.NewFeaturesTest" --tests "com.litetube.app.ScreensTest" --tests "com.litetube.app.AccountSyncTest" --tests "com.litetube.app.LiveChatTest" --tests "com.litetube.app.EndScreenTest" --tests "com.litetube.app.LocaleParseTest" --tests "com.litetube.app.RotationExitTest" --no-daemon
+          # Every unit test: screens that load YouTube live are skipped unless -PliveScreens=true.
+          ./gradlew testDebugUnitTest --no-daemon
 
       - name: Decode release keystore
         if: github.event_name != 'pull_request'

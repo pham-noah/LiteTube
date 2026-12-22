@@ -25,6 +25,15 @@ import java.io.ByteArrayInputStream
 @RunWith(RobolectricTestRunner::class)
 
 class LiveYouTubeTest {
+
+    /** Hits live YouTube: runs only with -PliveScreens=true. */
+    private fun liveOnly() {
+        org.junit.Assume.assumeTrue(
+            "live YouTube tests are off (pass -PliveScreens=true to run them)",
+            System.getProperty("litetube.liveScreens") == "true",
+        )
+    }
+
     private val c get() = (ApplicationProvider.getApplicationContext<LiteTubeApp>()).container
 
     // "Me at the zoo" never changes and always has streams; a long popular talk for chapters/comments.
@@ -32,6 +41,7 @@ class LiveYouTubeTest {
     private val popular = "dQw4w9WgXcQ"
 
     @Test fun search() = runBlocking {
+        liveOnly()
         val r = c.youtube.search("linus tech tips", SearchFilter.All)
         assertTrue("search returned ${r.items.size}", r.items.size >= 10)
         assertTrue(r.items.any { it is VideoItem })
@@ -43,6 +53,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun videoStreamsBuildAPlayableManifest() = runBlocking {
+        liveOnly()
         val d = c.youtube.video(popular)
         assertEquals(popular, d.id)
         assertTrue(d.title.isNotBlank())
@@ -67,6 +78,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun oldVideoAndComments() = runBlocking {
+        liveOnly()
         val d = c.youtube.video(zoo)
         assertTrue(d.muxedStreams.isNotEmpty() || d.videoStreams.isNotEmpty())
         val comments = c.youtube.comments(zoo)
@@ -75,6 +87,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun channelTabsAndFeed() = runBlocking {
+        liveOnly()
         val ch = c.youtube.channel("https://www.youtube.com/channel/UCXuqSBlHAE6Xw-yeJA0Tunw")
         assertTrue(ch.name.isNotBlank())
         assertNotNull(ch.avatar)
@@ -87,6 +100,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun playlist() = runBlocking {
+        liveOnly()
         // YouTube's own "Popular music videos" style list: use a stable long-lived playlist.
         val p = c.youtube.playlist("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI")
         assertTrue(p.name.isNotBlank())
@@ -94,6 +108,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun linkResolution() = runBlocking {
+        liveOnly()
         val v = c.youtube.resolveLink("https://youtu.be/$popular?t=42")
         assertTrue(v is com.litetube.app.data.ResolvedLink.Video)
         assertEquals(42L, (v as com.litetube.app.data.ResolvedLink.Video).startSec)
@@ -102,6 +117,7 @@ class LiveYouTubeTest {
     }
 
     @Test fun communityServices() = runBlocking {
+        liveOnly()
         val votes = c.dislikes.votes(popular)
         assertTrue("likes ${votes.likes}", votes.likes > 1_000_000)
         assertTrue("dislikes ${votes.dislikes}", votes.dislikes > 0)
