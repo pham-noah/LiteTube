@@ -1,20 +1,14 @@
-**LiteTube for Android 1.2.7 fixes the player gestures, adds swipe-right-to-comments, and ships a stack of QoL improvements.**
+**LiteTube for Android 1.2.8 centres captions, moves the player settings below the video, and makes settings take effect the moment you change them.**
 
-Download **LiteTube-Android-1.2.7.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
+Download **LiteTube-Android-1.2.8.apk** below and open it to install (Android 8.0 or newer). If an earlier version is installed, the app offers this update itself.
 
 ### Fixes
-- **Double-tap to seek ±10s works again in fullscreen**, and left/right side swipes control brightness/volume again. A master “swipe gestures” switch was gating the whole gesture block, taps included — taps now always work in fullscreen; the switch only governs speed swipes. Double-tap also works with “Wait for double tap” off.
-- **Voice-over button can be hidden.** It is off by default now — turn it on (or off) in *Settings → Player → Player buttons → Voice-over button*. The button still appears while voice-over is active, loading, or has languages available, so you can always stop it.
+- **Captions are centred.** YouTube's auto-generated subtitles pinned every line to the left edge because each cue says to start at the left; the app now ignores that for the subtitles it fetches itself. Subtitle files you add yourself are untouched.
+- **Player settings no longer cover the video.** They open in the panel slot below the video in portrait — beside it in fullscreen — same as comments, chapters and the queue.
+- **Settings take effect the moment you change them.** Many of the settings were stored where the UI's comparison never looked, so the screen could keep showing the old state; every switch, caption choice and per-channel setting now updates at once.
+- **Starting a video no longer reads per-channel caption and speed choices on the main thread.**
 
-### Quality of life
-- **Swipe right to open comments** (optional, off by default): *Settings → Gestures → “Swipe right to open comments”*. A long rightward swipe in fullscreen opens the comments (or live chat) panel, even when tap-to-toggle controls is on.
-- **Pause and resume downloads.** Pause any running download from its menu; partial files are kept, and resuming continues from where it stopped instead of starting over.
-- **Incognito mode.** Turn it on in *Settings → Privacy* or from the player's settings sheet — what you watch isn't added to history here or on your account.
-- **Queue tools.** Shuffle, repeat the whole queue, save the queue as a playlist, and clear it, from the queue panel.
-- **Captions remembered per channel** (optional): each channel keeps the caption language — or off state — you last picked.
-- **Sleep timer fade-out** (optional): volume fades over the last 30 seconds, and the sleep toast offers “+5 min”.
-- **Storage dashboard.** *Settings → Downloads* now shows real usage for downloaded files, the artwork cache, backups, and the library database, with one-tap clearing for cache and backups.
-- **“Don't recommend channel” now has an Undo** button in the confirmation toast.
-- **Quick share actions:** copy a link, copy a timestamped link, play in the background (audio only), or download just the audio — right from a video's menu.
+### Clean-up
+- **Removed 55 settings that did nothing** — rows that stored a value but never changed anything (caption timing and styling, stable volume, trim silence, translation server, animated artwork, notification toggles, …). What remains is what the app actually uses.
 
-Everything from 1.2.6 is included: the LiteTube header, player buttons, the sectioned player settings sheet, and plain-language setting descriptions.
+Everything from 1.2.7 is included: swipe-right to open comments, pause and resume downloads, incognito, queue tools, captions remembered per channel, sleep fade-out and the storage dashboard.
