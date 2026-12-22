@@ -22,6 +22,9 @@ object MediaSources {
         OkHttpDataSource.Factory(Http.mediaClient).setUserAgent(Http.BROWSER_UA)
     }
 
+    /** Parser factory that recentres YouTube's left-pinned WebVTT captions. */
+    private val subtitleParsers = CenteredSubtitleParserFactory()
+
     fun metadata(d: VideoDetails): MediaMetadata = MediaMetadata.Builder()
         .setTitle(d.title)
         .setArtist(d.channelName)
@@ -38,8 +41,10 @@ object MediaSources {
             val item = base.setUri(hls)
                 .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(8_000).build())
                 .build()
-            return if (d.hlsUrl != null) HlsMediaSource.Factory(dataSourceFactory).createMediaSource(item)
-            else DashMediaSource.Factory(dataSourceFactory).createMediaSource(item)
+            return if (d.hlsUrl != null) HlsMediaSource.Factory(dataSourceFactory)
+                .setSubtitleParserFactory(subtitleParsers).createMediaSource(item)
+            else DashMediaSource.Factory(dataSourceFactory)
+                .setSubtitleParserFactory(subtitleParsers).createMediaSource(item)
         }
 
         val video = if (audioOnly) emptyList() else d.videoStreams.filter { it.hasIndex }
@@ -49,15 +54,25 @@ object MediaSources {
             val uri = Uri.parse("https://www.youtube.com/watch?v=${d.id}")
             val manifest = DashManifestParser().parse(uri, ByteArrayInputStream(mpd.toByteArray()))
             val item = base.setUri(uri).setMimeType(MimeTypes.APPLICATION_MPD).build()
-            return DashMediaSource.Factory(dataSourceFactory).createMediaSource(manifest, item)
+            return DashMediaSource.Factory(dataSourceFactory)
+                .setSubtitleParserFactory(subtitleParsers)
+                .createMediaSource(manifest, item)
         }
 
         // Older or unusual videos: a muxed progressive stream, then YouTube's own manifests.
         d.muxedStreams.maxByOrNull { it.height }?.let { s ->
             return ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(base.setUri(s.url).build())
         }
-        d.hlsUrl?.let { return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(base.setUri(it).build()) }
-        d.dashUrl?.let { return DashMediaSource.Factory(dataSourceFactory).createMediaSource(base.setUri(it).build()) }
+        d.hlsUrl?.let {
+            return HlsMediaSource.Factory(dataSourceFactory)
+                .setSubtitleParserFactory(subtitleParsers)
+                .createMediaSource(base.setUri(it).build())
+        }
+        d.dashUrl?.let {
+            return DashMediaSource.Factory(dataSourceFactory)
+                .setSubtitleParserFactory(subtitleParsers)
+                .createMediaSource(base.setUri(it).build())
+        }
         throw IllegalStateException("No playable streams were found for this video")
     }
 

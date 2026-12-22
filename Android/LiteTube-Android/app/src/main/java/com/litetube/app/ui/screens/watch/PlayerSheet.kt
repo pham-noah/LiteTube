@@ -176,7 +176,6 @@ fun PlayerSheet(
     val current = state.current ?: return
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    var showSettings by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
     var pinchZoomOn by remember { mutableStateOf(false) }
     var stats by remember { mutableStateOf(false) }
@@ -430,13 +429,14 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                     Box(Modifier.offset(x = videoWExpanded).width(fullW - videoWExpanded).fillMaxHeight().padding(top = topPad).graphicsLayer { alpha = detailAlpha }) {
                         WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave, onScrollAway = { f -> if (settings.playerScrollAwayEnabled) scope.launch { sheet.progress.snapTo((1f - (f / 600f)).coerceIn(0f, 1f)) } })
                     }
+                    // Under the video in wide (landscape, not fullscreen): the panel slot beside the details column.
                     Box(Modifier.offset(y = topPad + videoH).width(videoWExpanded).height(fullH - topPad - videoH).graphicsLayer { alpha = detailAlpha }) {
                         val panel = sheet.panel ?: when {
                             settings.hideComments -> null
                             state.details?.isLive == true -> WatchPanel.LiveChat
                             else -> WatchPanel.Comments
                         }
-                        if (panel != null) PanelContent(panel, manager, state, vm, onLink, closable = sheet.panel != null) { sheet.panel = null }
+                        if (panel != null) PanelContent(panel, manager, state, vm, onLink, sheet.panel != null, { sheet.panel = null }, zoom, { zoom = it }, stats, { stats = it })
                     }
                 } else {
                     Box(Modifier.offset(y = videoY + videoH).fillMaxWidth().height(fullH - videoY - videoH).graphicsLayer { alpha = detailAlpha }) {
@@ -445,7 +445,7 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                             sheet.panel != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
                         ) {
                             val panel = sheet.panel
-                            if (panel != null) PanelContent(panel, manager, state, vm, onLink, closable = true) { sheet.panel = null }
+                            if (panel != null) PanelContent(panel, manager, state, vm, onLink, closable = true, onClose = { sheet.panel = null }, zoom = zoom, onZoom = { zoom = it }, showStats = stats, onStats = { stats = it })
                         }
                     }
                 }
@@ -522,7 +522,7 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                             manager, state, fs,
                             onToggleFullscreen = { sheet.fullscreen = !sheet.fullscreen },
                             onCollapse = { scope.launch { sheet.collapse() } },
-                            onOpenSettings = { showSettings = true },
+                            onOpenSettings = { sheet.panel = if (sheet.panel == WatchPanel.Settings) null else WatchPanel.Settings },
                             onOpenChapters = { sheet.panel = WatchPanel.Chapters },
                             onTitleClick = { if (state.details != null) sheet.panel = if (sheet.panel == WatchPanel.Description) null else WatchPanel.Description },
                             onSwipeRight = {
@@ -601,7 +601,7 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
                             .background(MaterialTheme.colorScheme.background)
                             .windowInsetsPadding(WindowInsets.navigationBars.only(androidx.compose.foundation.layout.WindowInsetsSides.End))
                     ) {
-                        lastPanel?.let { PanelContent(it, manager, state, vm, onLink, closable = true) { sheet.panel = null } }
+                        lastPanel?.let { PanelContent(it, manager, state, vm, onLink, closable = true, onClose = { sheet.panel = null }, zoom = zoom, onZoom = { zoom = it }, showStats = stats, onStats = { stats = it }) }
                     }
                 }
                 if (stats && p > 0.6f) StatsOverlay(manager, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 48.dp))
@@ -693,10 +693,6 @@ val miniH = (64f * (settings.miniPlayerScale.takeIf { it > 0f } ?: 1f).coerceIn(
             }
         }
     }
-
-    if (showSettings) {
-        PlayerSettingsSheet(manager, state, zoom, { zoom = it }, stats, { stats = it }) { showSettings = false }
-    }
 }
 
 @Composable
@@ -708,6 +704,10 @@ private fun PanelContent(
     onLink: (String) -> Unit,
     closable: Boolean,
     onClose: () -> Unit,
+    zoom: Boolean,
+    onZoom: (Boolean) -> Unit,
+    showStats: Boolean,
+    onStats: (Boolean) -> Unit,
 ) {
     val votes by vm.votes.collectAsState()
     val close = if (closable) onClose else ({})
@@ -718,6 +718,7 @@ private fun PanelContent(
         WatchPanel.Chapters -> if (d != null) ChaptersPanel(manager, d, close)
         WatchPanel.Queue -> QueuePanel(manager, state, close)
         WatchPanel.LiveChat -> LiveChatPanel(vm, close)
+        WatchPanel.Settings -> PlayerSettingsSheet(manager, state, zoom, onZoom, showStats, onStats, onDismiss = close)
     }
 }
 

@@ -132,7 +132,7 @@ import com.litetube.app.ui.focusClickable
 import com.litetube.app.ui.theme.LiteTubeTheme
 import com.litetube.app.util.Format
 
-enum class WatchPanel { Description, Comments, Chapters, Queue, LiveChat }
+enum class WatchPanel { Description, Comments, Chapters, Queue, LiveChat, Settings }
 
 /** Returns a handler for links in descriptions and comments. */
 @Composable
