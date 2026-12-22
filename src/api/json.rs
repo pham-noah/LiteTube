@@ -483,10 +483,6 @@ pub fn now() -> i64 {
         .unwrap_or(0)
 }
 
-pub fn absolute_from_ts(ts: i64) -> String {
-    absolute_from_ts_styled(ts, "")
-}
-
 /// Flow's date_format_style picks the absolute layout ("short" / "iso").
 pub fn absolute_from_ts_styled(ts: i64, style: &str) -> String {
     let fmt = match style {

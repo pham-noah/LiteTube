@@ -366,6 +366,8 @@ fn silence_trim_filter(seconds: u32) -> String {
     format!("silenceremove=start_periods=1:start_threshold=-50:start_silence={s}:stop_periods=1:stop_threshold=-50:stop_silence={s}")
 }
 
+/// Test-only: the chain with Flow's extra audio options left off.
+#[cfg(test)]
 /// mpv `af` chain: the equalizer preset plus optional static loudness gain.
 /// The gain goes last so it also tames boosts from the equalizer; the silence
 /// trim sits first so it sees the raw track.
@@ -3481,6 +3483,7 @@ fn quality_formats(info: &StreamInfo) -> &[StreamFormat] {
 /// With `limit_frame_rate_30` (Flow's `limit_frame_rate_30`) rates above 30
 /// are reported as 30 so the menu never offers a 60 fps entry — the picker
 /// then also caps the format it chooses (see `playback_stream`).
+#[cfg(test)]
 fn quality_options(info: &StreamInfo) -> Vec<(u32, f64)> {
     quality_options_capped(info, false)
 }

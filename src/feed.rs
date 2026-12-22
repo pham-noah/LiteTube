@@ -104,10 +104,6 @@ fn fetch_channel_full(
     Some((out, info))
 }
 
-fn fetch_channel(sub: &Subscription, full: bool, shorts: bool, live: bool) -> Option<Vec<VideoItem>> {
-    fetch_channel_full(sub, full, shorts, live).map(|(v, _)| v)
-}
-
 /// New uploads found by a feed refresh with `channel_auto_download_enabled`
 /// on (Flow's `channel_auto_download_enabled`). Workers can't touch GPUI, so
 /// they collect here; the caller drains this on the UI thread after refresh.

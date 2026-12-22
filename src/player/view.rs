@@ -3032,7 +3032,7 @@ impl PlayerView {
                             let user = s.sb_user_id.clone();
                             cx.spawn(async move |this, cx| {
                                 let _ = crate::api::services::sponsor_submit(&server, &vid, &user, seg.start, seg.end, &seg.category);
-                                let _ = this.update(cx, |view, cx| {
+                                let _ = this.update(cx, |_, cx| {
                                     crate::ui::toast(cx, translate("Segment submitted"));
                                     cx.notify();
                                 });
@@ -3223,7 +3223,7 @@ impl PlayerView {
                 // Flow's "Add subtitle file": a subtitle file from disk for this video
                 let ext_title = external.as_ref().map(|(_, title)| title.clone());
                 panel = panel.child(
-                    row("cap-add-ext".into(), Some("upload"), translate("Add subtitle file…").into(), ext_title.clone(), external.is_some()).on_click(cx.listener(move |t, _, _, cx| {
+                    row("cap-add-ext".into(), Some("upload"), translate("Add subtitle file…").into(), ext_title.clone(), external.is_some()).on_click(cx.listener(move |_, _, _, cx| {
                         let rx = cx.prompt_for_paths(PathPromptOptions {
                             files: true,
                             directories: false,

@@ -38,7 +38,7 @@ pub fn is_watched(id: &str, cx: &App) -> bool {
 }
 
 /// Whether the card's progress bar should show (Flow's `show_watch_progress`).
-pub fn show_progress_bar(cx: &App) -> bool {
+pub fn show_progress_bar() -> bool {
     store::settings_snapshot().show_watch_progress
 }
 
@@ -183,7 +183,7 @@ fn badge(v: &VideoItem, cx: &App) -> Option<AnyElement> {
 
 pub fn thumbnail(v: &VideoItem, url: String, w: Pixels, h: Pixels, radius: Pixels, cx: &App) -> Div {
     let p = pal(cx);
-    let progress = if show_progress_bar(cx) { watched_progress(&v.id, cx) } else { None };
+    let progress = if show_progress_bar() { watched_progress(&v.id, cx) } else { None };
     let radius = radius * thumbnail_corner_scale();
     div()
         .relative()

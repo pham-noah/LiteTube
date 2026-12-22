@@ -1489,7 +1489,7 @@ mod watch_page_live {
                     let page = app.read(cx).page.clone().downcast::<crate::ui::pages::watch::WatchPage>().ok()?;
                     page.read(cx).chat_layout()
                 });
-                let Some((bounds, max, n, offset)) = layout else { continue };
+                let Some((bounds, max, n, _offset)) = layout else { continue };
                 // wait for a scrollable amount of messages and a laid-out frame
                 if n < 25 || bounds.size.height <= px(0.) {
                     eprintln!("waiting: {n} messages, list {:?}, can scroll {:?}", bounds.size, max);

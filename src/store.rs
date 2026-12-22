@@ -423,53 +423,21 @@ pub struct Settings {
     /// delete the downloaded installer/package after updating
     pub delete_installer_after_update: bool,
     #[serde(default)]
-    pub app_lock_enabled: bool,
-    #[serde(default)]
-    pub auto_backup_frequency: String,
-    #[serde(default)]
-    pub linked_auto_sync: bool,
-    #[serde(default)]
-    pub translation_use_server: bool,
-    #[serde(default)]
-    pub translation_server_url: String,
-    #[serde(default)]
-    pub translation_server_type: String,
-    #[serde(default)]
-    pub translation_api_key: String,
-    #[serde(default)]
     pub ai_list_block_enabled: bool,
     #[serde(default)]
     pub ai_list_warn_enabled: bool,
     #[serde(default)]
     pub ai_list_allowed: Vec<String>,
     #[serde(default)]
-    pub ai_list_report_enabled: bool,
-    #[serde(default)]
     pub ai_list_source_url: String,
-    #[serde(default)]
-    pub deep_flow_active: bool,
-    #[serde(default)]
-    pub deep_flow_expire_hours: u32,
-    #[serde(default)]
-    pub deep_flow_on_search: bool,
-    #[serde(default)]
-    pub deep_flow_save_history: bool,
-    #[serde(default)]
-    pub deep_flow_scrobble: bool,
     #[serde(default)]
     pub comments_preview_enabled: bool,
     #[serde(default)]
     pub comment_gifs_enabled: bool,
     #[serde(default)]
-    pub comment_gifs_wifi_only: bool,
-    #[serde(default)]
     pub timed_comments_follow: bool,
     #[serde(default)]
     pub video_card_mark_watched_enabled: bool,
-    #[serde(default = "default_true")]
-    pub video_card_actions_enabled: bool,
-    #[serde(default)]
-    pub video_card_style: String,
     #[serde(default)]
     pub video_title_max_lines: u32,
     #[serde(default)]
@@ -483,10 +451,6 @@ pub struct Settings {
     #[serde(default)]
     pub playlists_compact_cards: bool,
     #[serde(default)]
-    pub related_card_style: String,
-    #[serde(default = "default_true")]
-    pub show_related_collections: bool,
-    #[serde(default)]
     pub watch_action_order: Vec<String>,
     #[serde(default)]
     pub watch_actions_icon_only: bool,
@@ -494,8 +458,6 @@ pub struct Settings {
     pub hidden_watch_actions: Vec<String>,
     #[serde(default)]
     pub hidden_library_sections: Vec<String>,
-    #[serde(default)]
-    pub subs_groups_enabled: bool,
     #[serde(default)]
     pub subs_pinned_channels: Vec<String>,
     #[serde(default)]
@@ -505,49 +467,25 @@ pub struct Settings {
     #[serde(default)]
     pub subs_refresh_when_opened: bool,
     #[serde(default)]
-    pub subs_ungrouped_enabled: bool,
-    #[serde(default)]
-    pub subs_full_width_view: bool,
-    #[serde(default)]
     pub subs_posts_chip: bool,
     #[serde(default)]
     pub subs_search_opens_global: bool,
     #[serde(default)]
     pub subs_show_checked_video_count: bool,
-    #[serde(default)]
-    pub show_channel_group_badges: bool,
-    #[serde(default)]
-    pub subscription_collaborations_enabled: bool,
-    #[serde(default)]
-    pub subscription_shorts_excluded_channels: Vec<String>,
-    #[serde(default)]
-    pub inbox_source: String,
     #[serde(default = "default_true")]
     pub home_chips_enabled: bool,
     #[serde(default)]
     pub home_new_videos_button_enabled: bool,
     #[serde(default)]
-    pub home_title_phrases: String,
-    #[serde(default)]
-    pub home_view_mode: String,
-    #[serde(default)]
-    pub search_is_grid_mode: bool,
-    #[serde(default)]
     pub channel_watch_filter: bool,
     #[serde(default)]
     pub channel_shorts_tab_when_hidden: bool,
-    #[serde(default)]
-    pub explore_start_category: String,
     #[serde(default)]
     pub date_display_mode: String,
     #[serde(default)]
     pub date_format_style: String,
     #[serde(default)]
     pub refresh_home_on_reselect: bool,
-    #[serde(default)]
-    pub adaptive_player_size_enabled: bool,
-    #[serde(default)]
-    pub player_scroll_away_enabled: bool,
     #[serde(default)]
     pub grouped_quality_selector_enabled: bool,
     #[serde(default)]
@@ -561,37 +499,15 @@ pub struct Settings {
     #[serde(default)]
     pub seek_bar_drag: bool,
     #[serde(default)]
-    pub seek_indicator_style: String,
-    #[serde(default)]
-    pub double_tap_seek_zone: String,
-    #[serde(default)]
-    pub wait_for_double_tap: bool,
-    #[serde(default)]
-    pub scrub_preview_style: String,
-    #[serde(default)]
     pub shorts_playback_speed: f64,
     #[serde(default)]
     pub shorts_captions: bool,
     #[serde(default)]
     pub shorts_playback_mode: String,
     #[serde(default)]
-    pub show_shorts_player_prompt: bool,
-    #[serde(default)]
-    pub shorts_background_play: bool,
-    #[serde(default)]
-    pub shorts_pip_enabled: bool,
-    #[serde(default)]
-    pub shorts_queue_continue_into_feed: bool,
-    #[serde(default)]
-    pub shorts_quality_wifi: String,
-    #[serde(default)]
-    pub shorts_quality_cellular: String,
-    #[serde(default)]
     pub thumbnail_quality_wifi: String,
     #[serde(default)]
     pub thumbnail_quality_cellular: String,
-    #[serde(default)]
-    pub metered_wifi_as_mobile: bool,
     #[serde(default)]
     pub fallback_video_codec: String,
     #[serde(default)]
@@ -600,12 +516,6 @@ pub struct Settings {
     pub channel_auto_download_quality: String,
     #[serde(default)]
     pub channel_auto_download_shorts: bool,
-    #[serde(default)]
-    pub channel_auto_download_wifi_only: bool,
-    #[serde(default)]
-    pub auto_download_playlist_additions: bool,
-    #[serde(default)]
-    pub download_dialog_style: String,
     #[serde(default)]
     pub downloads_storage_card: bool,
     #[serde(default)]
@@ -623,157 +533,9 @@ pub struct Settings {
     #[serde(default)]
     pub subtitle_vertical_fullscreen_bottom_padding: u32,
     #[serde(default)]
-    pub keep_playing_after_swipe: bool,
-    #[serde(default)]
-    pub resume_from_headphones: bool,
-    #[serde(default)]
-    pub play_during_calls: bool,
-    #[serde(default)]
     pub sleep_timer_close_app_on_expiry: bool,
     #[serde(default)]
-    pub lock_screen_player: bool,
-    #[serde(default)]
-    pub pinch_zoom_mode: String,
-    #[serde(default)]
-    pub seek_swipe_gestures_enabled: bool,
-    #[serde(default)]
-    pub chapter_skip_gesture_enabled: bool,
-    #[serde(default)]
-    pub gesture_overlay_style: String,
-    #[serde(default)]
-    pub slider_style: String,
-    #[serde(default)]
-    pub player_haptics_enabled: bool,
-    #[serde(default)]
-    pub haptics_ignore_system: bool,
-    #[serde(default)]
-    pub animations_ignore_system: bool,
-    #[serde(default)]
-    pub swipe_gestures_enabled: bool,
-    #[serde(default)]
-    pub music_side_swipes: bool,
-    #[serde(default)]
-    pub music_speed_swipe: bool,
-    #[serde(default)]
-    pub music_volume_swipe: bool,
-    #[serde(default)]
-    pub speed_swipe_side: String,
-    #[serde(default)]
-    pub speed_swipe_step: f64,
-    #[serde(default)]
-    pub speed_two_finger_swipe: bool,
-    #[serde(default)]
-    pub hold_speed_slide: bool,
-    #[serde(default)]
-    pub more_videos_swipe_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_next_prev_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_lock_mode_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_sponsorblock_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_cast_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_cc_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_pip_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_comments_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_fullscreen_actions_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_audio_only_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_autoplay_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_sleeptimer_enabled: bool,
-    #[serde(default = "default_true")]
-    pub overlay_speed_indicator_enabled: bool,
-    #[serde(default)]
-    pub mini_player_scale: f64,
-    #[serde(default)]
-    pub mini_player_show_next_prev_controls: bool,
-    #[serde(default)]
-    pub mini_player_show_skip_controls: bool,
-    #[serde(default)]
-    pub mini_cover_shape: String,
-    #[serde(default)]
-    pub mini_cover_shapes: String,
-    #[serde(default)]
-    pub mini_cover_motion: String,
-    #[serde(default)]
-    pub mini_cover_paused_shape: String,
-    #[serde(default)]
-    pub mini_cover_ring: bool,
-    #[serde(default)]
-    pub mini_cover_tap: String,
-    #[serde(default)]
-    pub mini_long_press: String,
-    #[serde(default = "default_true")]
-    pub mini_bar_progress: bool,
-    #[serde(default)]
-    pub mini_bar_background: String,
-    #[serde(default)]
-    pub mini_bar_buttons: String,
-    #[serde(default)]
-    pub mini_bar_swipe_left_action: String,
-    #[serde(default)]
-    pub mini_bar_swipe_right_action: String,
-    #[serde(default)]
-    pub queue_swipe_left_action: String,
-    #[serde(default)]
-    pub queue_swipe_right_action: String,
-    #[serde(default)]
-    pub playlist_swipe_left_action: String,
-    #[serde(default)]
-    pub playlist_swipe_right_action: String,
-    #[serde(default)]
-    pub audio_bar_tap: String,
-    #[serde(default)]
-    pub minimize_to_audio_bar: bool,
-    #[serde(default)]
-    pub notifications_enabled: bool,
-    #[serde(default)]
-    pub notif_new_videos_enabled: bool,
-    #[serde(default)]
-    pub notif_shorts_enabled: bool,
-    #[serde(default)]
-    pub notif_reminders_enabled: bool,
-    #[serde(default)]
-    pub notif_general_enabled: bool,
-    #[serde(default)]
-    pub notif_downloads_enabled: bool,
-    #[serde(default)]
-    pub notif_updates_enabled: bool,
-    #[serde(default)]
-    pub notif_seek_buttons: bool,
-    #[serde(default)]
-    pub pitch_level: f64,
-    #[serde(default)]
-    pub speed_level: f64,
-    #[serde(default)]
     pub app_font: String,
-    #[serde(default)]
-    pub app_icon_suffix: String,
-    #[serde(default)]
-    pub media_cache_size_mb: u32,
-    #[serde(default)]
-    pub artwork_cache_size_mb: u32,
-    #[serde(default)]
-    pub disk_read_ahead_unmetered_only: bool,
-    #[serde(default)]
-    pub bandwidth_seeds: u32,
-    #[serde(default)]
-    pub spherical_motion_enabled: bool,
-    #[serde(default)]
-    pub spherical_drag_speed: f64,
-    #[serde(default)]
-    pub player_sheet_speed: f64,
-    #[serde(default)]
-    pub fade_pause_resume: bool,
-    #[serde(default)]
-    pub seek_crossfade: bool,
     #[serde(default)]
     pub combine_share_actions: bool,
     #[serde(default)]
@@ -785,21 +547,11 @@ pub struct Settings {
     #[serde(default)]
     pub proxy_password: String,
     #[serde(default)]
-    pub proxy_bypass_on_vpn: bool,
-    #[serde(default)]
-    pub sb_skip_button_style: String,
-    #[serde(default)]
     pub sb_color_sponsor: String,
     #[serde(default)]
     pub dearrow_thumbnails_only: bool,
     #[serde(default)]
     pub dearrow_titles_only: bool,
-    #[serde(default)]
-    pub animated_artwork: bool,
-    #[serde(default)]
-    pub animated_artwork_quality: String,
-    #[serde(default)]
-    pub animated_artwork_source: String,
 }
 
 fn default_hwdec() -> String {
@@ -995,98 +747,53 @@ impl Default for Settings {
             always_show_tab_bar: false,
             only_youtube_playlists_in_save: false,
             delete_installer_after_update: true,
-            app_lock_enabled: false,
-            auto_backup_frequency: String::new(),
-            linked_auto_sync: false,
-            translation_use_server: false,
-            translation_server_url: String::new(),
-            translation_server_type: String::new(),
-            translation_api_key: String::new(),
             ai_list_block_enabled: false,
             ai_list_warn_enabled: false,
             ai_list_allowed: Vec::new(),
-            ai_list_report_enabled: false,
             ai_list_source_url: String::new(),
-            deep_flow_active: false,
-            deep_flow_expire_hours: 0,
-            deep_flow_on_search: false,
-            deep_flow_save_history: false,
-            deep_flow_scrobble: false,
             comments_preview_enabled: false,
             comment_gifs_enabled: false,
-            comment_gifs_wifi_only: false,
             timed_comments_follow: false,
             video_card_mark_watched_enabled: false,
-            video_card_actions_enabled: true,
-            video_card_style: "standard".into(),
             video_title_max_lines: 0,
             video_hashtags_above_title: false,
             playlist_sort_order: String::new(),
             playlist_list_order: String::new(),
             playlists_compact_layout: false,
             playlists_compact_cards: false,
-            related_card_style: String::new(),
-            show_related_collections: true,
             watch_action_order: Vec::new(),
             watch_actions_icon_only: false,
             hidden_watch_actions: Vec::new(),
             hidden_library_sections: Vec::new(),
-            subs_groups_enabled: false,
             subs_pinned_channels: Vec::new(),
             subs_sort_mode: String::new(),
             subs_refresh_on_startup: false,
             subs_refresh_when_opened: false,
-            subs_ungrouped_enabled: false,
-            subs_full_width_view: false,
             subs_posts_chip: false,
             subs_search_opens_global: false,
             subs_show_checked_video_count: false,
-            show_channel_group_badges: false,
-            subscription_collaborations_enabled: false,
-            subscription_shorts_excluded_channels: Vec::new(),
-            inbox_source: String::new(),
             home_chips_enabled: true,
             home_new_videos_button_enabled: false,
-            home_title_phrases: String::new(),
-            home_view_mode: String::new(),
-            search_is_grid_mode: false,
             channel_watch_filter: false,
             channel_shorts_tab_when_hidden: false,
-            explore_start_category: String::new(),
             date_display_mode: String::new(),
             date_format_style: String::new(),
             refresh_home_on_reselect: false,
-            adaptive_player_size_enabled: false,
-            player_scroll_away_enabled: false,
             grouped_quality_selector_enabled: false,
             quality_sizes_enabled: false,
             fullscreen_zoom_to_fill: false,
             show_controls_while_loading: false,
             controls_show_delay_ms: 0,
             seek_bar_drag: false,
-            seek_indicator_style: String::new(),
-            double_tap_seek_zone: String::new(),
-            wait_for_double_tap: false,
-            scrub_preview_style: String::new(),
             shorts_playback_speed: 0.0,
             shorts_captions: false,
             shorts_playback_mode: String::new(),
-            show_shorts_player_prompt: false,
-            shorts_background_play: false,
-            shorts_pip_enabled: false,
-            shorts_queue_continue_into_feed: false,
-            shorts_quality_wifi: String::new(),
-            shorts_quality_cellular: String::new(),
             thumbnail_quality_wifi: String::new(),
             thumbnail_quality_cellular: String::new(),
-            metered_wifi_as_mobile: false,
             fallback_video_codec: String::new(),
             default_download_codec: String::new(),
             channel_auto_download_quality: String::new(),
             channel_auto_download_shorts: false,
-            channel_auto_download_wifi_only: false,
-            auto_download_playlist_additions: false,
-            download_dialog_style: String::new(),
             downloads_storage_card: false,
             subtitle_box_shape: String::new(),
             subtitle_corner_radius: 0,
@@ -1095,95 +802,16 @@ impl Default for Settings {
             subtitle_window_color: String::new(),
             subtitle_fullscreen_bottom_padding: 0,
             subtitle_vertical_fullscreen_bottom_padding: 0,
-            keep_playing_after_swipe: false,
-            resume_from_headphones: false,
-            play_during_calls: false,
             sleep_timer_close_app_on_expiry: false,
-            lock_screen_player: false,
-            pinch_zoom_mode: String::new(),
-            seek_swipe_gestures_enabled: false,
-            chapter_skip_gesture_enabled: false,
-            gesture_overlay_style: String::new(),
-            slider_style: String::new(),
-            player_haptics_enabled: false,
-            haptics_ignore_system: false,
-            animations_ignore_system: false,
-            swipe_gestures_enabled: false,
-            music_side_swipes: false,
-            music_speed_swipe: false,
-            music_volume_swipe: false,
-            speed_swipe_side: String::new(),
-            speed_swipe_step: 0.0,
-            speed_two_finger_swipe: false,
-            hold_speed_slide: false,
-            more_videos_swipe_enabled: false,
-            overlay_next_prev_enabled: true,
-            overlay_lock_mode_enabled: true,
-            overlay_sponsorblock_enabled: true,
-            overlay_cast_enabled: true,
-            overlay_cc_enabled: true,
-            overlay_pip_enabled: true,
-            overlay_comments_enabled: true,
-            overlay_fullscreen_actions_enabled: true,
-            overlay_audio_only_enabled: true,
-            overlay_autoplay_enabled: true,
-            overlay_sleeptimer_enabled: true,
-            overlay_speed_indicator_enabled: true,
-            mini_player_scale: 0.0,
-            mini_player_show_next_prev_controls: false,
-            mini_player_show_skip_controls: false,
-            mini_cover_shape: String::new(),
-            mini_cover_shapes: String::new(),
-            mini_cover_motion: String::new(),
-            mini_cover_paused_shape: String::new(),
-            mini_cover_ring: false,
-            mini_cover_tap: String::new(),
-            mini_long_press: String::new(),
-            mini_bar_progress: true,
-            mini_bar_background: String::new(),
-            mini_bar_buttons: String::new(),
-            mini_bar_swipe_left_action: String::new(),
-            mini_bar_swipe_right_action: String::new(),
-            queue_swipe_left_action: String::new(),
-            queue_swipe_right_action: String::new(),
-            playlist_swipe_left_action: String::new(),
-            playlist_swipe_right_action: String::new(),
-            audio_bar_tap: String::new(),
-            minimize_to_audio_bar: false,
-            notifications_enabled: false,
-            notif_new_videos_enabled: false,
-            notif_shorts_enabled: false,
-            notif_reminders_enabled: false,
-            notif_general_enabled: false,
-            notif_downloads_enabled: false,
-            notif_updates_enabled: false,
-            notif_seek_buttons: false,
-            pitch_level: 0.0,
-            speed_level: 0.0,
             app_font: String::new(),
-            app_icon_suffix: String::new(),
-            media_cache_size_mb: 0,
-            artwork_cache_size_mb: 0,
-            disk_read_ahead_unmetered_only: false,
-            bandwidth_seeds: 0,
-            spherical_motion_enabled: false,
-            spherical_drag_speed: 0.0,
-            player_sheet_speed: 0.0,
-            fade_pause_resume: false,
-            seek_crossfade: false,
             combine_share_actions: false,
             share_without_text: false,
             shared_link_action: String::new(),
             proxy_username: String::new(),
             proxy_password: String::new(),
-            proxy_bypass_on_vpn: false,
-            sb_skip_button_style: String::new(),
             sb_color_sponsor: String::new(),
             dearrow_thumbnails_only: false,
             dearrow_titles_only: false,
-            animated_artwork: false,
-            animated_artwork_quality: String::new(),
-            animated_artwork_source: String::new(),
             download_dir: dirs::download_dir()
                 .map(|d| d.join("LiteTube").to_string_lossy().into_owned())
                 .unwrap_or_default(),
@@ -1238,6 +866,7 @@ fn settings_lock() -> &'static RwLock<Arc<Settings>> {
     S.get_or_init(|| {
         let mut s = load_settings();
         normalize_settings(&mut s);
+        ai_list_refresh(&s);
         RwLock::new(Arc::new(s))
     })
 }
@@ -1265,13 +894,21 @@ fn load_settings() -> Settings {
     let s = settings_from_value(raw);
     // the file is the copy that survives; write it the first time
     if !settings_file().exists() {
-        let _ = write_settings_file(&s);
+        if let Err(e) = write_settings_file(&s) {
+            eprintln!("litetube: couldn't save settings to {}: {e}", settings_file().display());
+        }
     }
     s
 }
 
 /// Builds settings from stored JSON, keeping every field that parses.
 pub(crate) fn settings_from_value(raw: serde_json::Value) -> Settings {
+    let mut s = settings_from_value_raw(raw);
+    s.proxy_password = crate::secrets::unprotect(&s.proxy_password);
+    s
+}
+
+fn settings_from_value_raw(raw: serde_json::Value) -> Settings {
     if let Ok(s) = serde_json::from_value::<Settings>(raw.clone()) {
         return s;
     }
@@ -1294,10 +931,17 @@ pub(crate) fn settings_from_value(raw: serde_json::Value) -> Settings {
     serde_json::from_value(serde_json::Value::Object(merged)).unwrap_or_default()
 }
 
+/// The form written to disk: the proxy password is encrypted at rest like the account tokens.
+fn stored_settings(s: &Settings) -> Settings {
+    let mut stored = s.clone();
+    stored.proxy_password = crate::secrets::protect(&s.proxy_password);
+    stored
+}
+
 fn write_settings_file(s: &Settings) -> Result<()> {
     let path = settings_file();
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(s)?)?;
+    std::fs::write(&tmp, serde_json::to_vec_pretty(&stored_settings(s))?)?;
     std::fs::rename(&tmp, &path)?;
     Ok(())
 }
@@ -1360,13 +1004,23 @@ pub fn update_settings(f: impl FnOnce(&mut Settings)) {
     let _w = WRITE.lock();
     let mut s = (*settings_snapshot()).clone();
     f(&mut s);
-    let _ = write_settings_file(&s);
-    let _ = save_setting_json("settings", &s);
+    if let Err(e) = write_settings_file(&s) {
+        eprintln!("litetube: couldn't save settings to {}: {e}", settings_file().display());
+    }
+    if let Err(e) = save_setting_json("settings", &stored_settings(&s)) {
+        eprintln!("litetube: couldn't save settings to the database: {e}");
+    }
     let mut current = settings_lock().write();
     if current.history_enabled != s.history_enabled {
         HISTORY_RECORDING_REVISION.fetch_add(1, Ordering::Relaxed);
     }
+    let ai_list_changed = current.ai_list_source_url != s.ai_list_source_url;
     *current = Arc::new(s);
+    let snapshot = current.clone();
+    drop(current);
+    if ai_list_changed {
+        ai_list_refresh(&snapshot);
+    }
 }
 
 /// Whether mpv can use this proxy itself (it only speaks HTTP proxies).
@@ -1985,35 +1639,6 @@ pub fn is_watched_at(progress: f64, duration: f64, fraction: f64) -> bool {
     duration.is_finite() && duration > 0.0 && progress.is_finite() && progress >= duration * fraction.clamp(0.01, 1.0)
 }
 
-/// The fraction of a video that counts as watched, from the setting
-/// (`watched_threshold_pct`, Flow's `watched_threshold`). 90 by default.
-pub fn watched_fraction() -> f64 {
-    settings_snapshot().watched_threshold_pct as f64 / 100.0
-}
-
-/// A video counts as watched when the played fraction reaches
-/// `watched_fraction()`; kept for the many call sites that pass progress/
-/// duration explicitly.
-pub fn is_watched_fraction(progress: f64, duration: f64) -> bool {
-    is_watched_at(progress, duration, watched_fraction())
-}
-
-/// Whether a video should be hidden as watched on a surface that opts in
-/// with its own toggle (Home via `hide_watched_in_feed`, Subscriptions via
-/// `hide_watched_subscriptions`, Up next via `hide_watched_suggestions`).
-pub fn is_hidden_watched(progress: f64, duration: f64) -> bool {
-    is_watched_at(progress, duration, watched_fraction())
-}
-
-/// Whether a video downloader-like surface should treat this watched video as
-/// already-imported (Flow's `count_imported_as_watched` gate for imports).
-pub fn counts_as_watched(progress: f64, duration: f64, imported: bool) -> bool {
-    if imported && !settings_snapshot().count_imported_as_watched {
-        return false;
-    }
-    is_watched_at(progress, duration, watched_fraction())
-}
-
 /// Removes `video_id` from every local playlist named "Watch later" (Flow's
 /// `remove_watched_from_watch_later`, applied when a video finishes). The
 /// remote YouTube Watch Later list is handled by the playlist page's own
@@ -2024,14 +1649,6 @@ pub fn remove_from_watch_later(video_id: &str) {
             playlist_remove(p.id, video_id);
         }
     }
-}
-
-/// Whether the given video is in the local protected "Watch later" playlist.
-pub fn is_in_watch_later(video_id: &str) -> bool {
-    playlists()
-        .into_iter()
-        .filter(|p| p.protected && p.name.eq_ignore_ascii_case("Watch later"))
-        .any(|p| playlist_contains(p.id, video_id))
 }
 
 /// IDs of watched videos, for "Remove watched" in the queue. Reading the
@@ -2757,8 +2374,12 @@ pub fn is_filtered(v: &VideoItem, s: &Settings) -> bool {
     false
 }
 
-thread_local! {
-    static AI_LIST: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+/// The channel ids loaded from `ai_list_source_url`, shared between the worker
+/// that loads them and every thread that checks a channel against them.
+static AI_LIST: std::sync::OnceLock<std::sync::RwLock<Vec<String>>> = std::sync::OnceLock::new();
+
+fn ai_list() -> &'static std::sync::RwLock<Vec<String>> {
+    AI_LIST.get_or_init(|| std::sync::RwLock::new(Vec::new()))
 }
 
 /// Whether a channel id is on the AI-generated channel list (Flow's
@@ -2769,7 +2390,7 @@ pub fn ai_list_contains(channel_id: &str, s: &Settings) -> bool {
         return true;
     }
     if !s.ai_list_source_url.trim().is_empty() {
-        return AI_LIST.with(|c| c.borrow().iter().any(|i| i == channel_id));
+        return ai_list().read().map(|ids| ids.iter().any(|i| i == channel_id)).unwrap_or(false);
     }
     false
 }
@@ -2789,7 +2410,9 @@ pub fn ai_list_refresh(s: &Settings) {
                 .filter(|l| !l.is_empty() && l.len() >= 10)
                 .collect();
             if !ids.is_empty() {
-                AI_LIST.with(|c| *c.borrow_mut() = ids);
+                if let Ok(mut list) = ai_list().write() {
+                    *list = ids;
+                }
             }
         }
     });
@@ -2840,21 +2463,6 @@ pub fn set_video_note(video_id: &str, text: &str) {
     } else {
         kv_set(&format!("note:{video_id}"), t);
     }
-}
-
-/// A private note on a channel page (Flow's `channel_notes_enabled`).
-pub fn channel_note(channel_id: &str) -> String {
-    if crate::incognito::active() {
-        return String::new();
-    }
-    kv_get(&format!("note-channel:{channel_id}")).unwrap_or_default()
-}
-
-pub fn set_channel_note(channel_id: &str, text: &str) {
-    if crate::incognito::active() {
-        return;
-    }
-    kv_set(&format!("note-channel:{channel_id}"), text.trim());
 }
 
 /// Best-effort paid-promotion detection for the watch page label (Flow's

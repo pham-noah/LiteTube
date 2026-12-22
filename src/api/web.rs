@@ -50,7 +50,9 @@ struct Session {
 fn session() -> &'static Mutex<Option<Arc<Session>>> {
     static S: OnceLock<Mutex<Option<Arc<Session>>>> = OnceLock::new();
     S.get_or_init(|| {
-        let s: Option<Session> = crate::store::kv_get("web_session").and_then(|s| serde_json::from_str(&s).ok());
+        let s: Option<Session> = crate::store::kv_get("web_session")
+            .map(|s| crate::secrets::unprotect(&s))
+            .and_then(|s| serde_json::from_str(&s).ok());
         let s = s.filter(|s| has_login(&s.cookies)).map(|mut s| {
             if s.history_key.is_none() {
                 s.history_key = Some(rand::random());
@@ -63,7 +65,7 @@ fn session() -> &'static Mutex<Option<Arc<Session>>> {
 }
 
 fn save(s: Option<&Session>) {
-    crate::store::kv_set("web_session", &s.map(|s| serde_json::to_string(s).unwrap_or_default()).unwrap_or_default());
+    crate::store::kv_set("web_session", &crate::secrets::protect(&s.map(|s| serde_json::to_string(s).unwrap_or_default()).unwrap_or_default()));
 }
 
 fn has_login(c: &BTreeMap<String, String>) -> bool {

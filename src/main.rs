@@ -20,6 +20,7 @@ mod mpris;
 mod perf;
 mod player;
 mod recommend;
+mod secrets;
 mod store;
 mod taskbar_progress;
 #[cfg(windows)]

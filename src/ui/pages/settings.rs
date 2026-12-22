@@ -77,11 +77,8 @@ impl SettingsPage {
             ("sb_min", format!("{}", s.sb_min_duration), "0", |s, v| s.sb_min_duration = v.parse().unwrap_or(0.0)),
             ("sb_user_id", s.sb_user_id.clone(), "Paste your private user ID", |s, v| s.sb_user_id = v),
             ("ai_list_source", s.ai_list_source_url.clone(), "AI channel list URL", |s, v| s.ai_list_source_url = v),
-            ("translation_url", s.translation_server_url.clone(), "Translation server URL", |s, v| s.translation_server_url = v),
-            ("translation_key", s.translation_api_key.clone(), "Translation API key", |s, v| s.translation_api_key = v),
             ("proxy_user", s.proxy_username.clone(), "Proxy username", |s, v| s.proxy_username = v),
             ("proxy_pass", s.proxy_password.clone(), "Proxy password", |s, v| s.proxy_password = v),
-            ("home_phrases", s.home_title_phrases.clone(), "Home title phrases (comma separated)", |s, v| s.home_title_phrases = v),
         ];
         let mut inputs = Vec::new();
         let mut subs = Vec::new();
@@ -740,10 +737,6 @@ impl SettingsPage {
             .child(row("Shorts playback speed", "Speed Shorts play at (0 = the player's speed)", self.choice("t2-shorts-speed", &[(0.0f64, "Default"), (0.5, "0.5×"), (1.0, "1×"), (1.5, "1.5×"), (2.0, "2×")], s.shorts_playback_speed, |s, v| s.shorts_playback_speed = v, cx), cx))
             .child(row("Shorts captions", "Captions on Shorts by default", switch("t2-shorts-captions", s.shorts_captions, |s, v| s.shorts_captions = v, cx), cx))
             .child(row("Shorts playback mode", "What happens when a Short ends", self.choice("t2-shorts-mode", &[("".to_string(), "Autoplay"), ("loop".to_string(), "Loop"), ("pause".to_string(), "Pause at end")], s.shorts_playback_mode.clone(), |s, v| s.shorts_playback_mode = v, cx), cx))
-            .child(row("Shorts player prompt", "Suggest opening a Short in the full player", switch("t2-shorts-prompt", s.show_shorts_player_prompt, |s, v| s.show_shorts_player_prompt = v, cx), cx))
-            .child(row("Shorts background play", "Keep Shorts playing while minimized", switch("t2-shorts-bg", s.shorts_background_play, |s, v| s.shorts_background_play = v, cx), cx))
-            .child(row("Shorts picture-in-picture", "Allow Shorts in picture-in-picture", switch("t2-shorts-pip", s.shorts_pip_enabled, |s, v| s.shorts_pip_enabled = v, cx), cx))
-            .child(row("Continue into the Shorts feed", "Opening a Short keeps its feed context", switch("t2-shorts-continue", s.shorts_queue_continue_into_feed, |s, v| s.shorts_queue_continue_into_feed = v, cx), cx))
             .child(row(
                 "YouTube-style Shorts layout",
                 "Place channel info outside the video (like YouTube) with customizable controls",
@@ -920,13 +913,6 @@ impl SettingsPage {
             .child(row("Keep search box focused", "Keep the search box focused after searching", switch("t1-search-auto-kb", s.search_auto_keyboard, |s, v| s.search_auto_keyboard = v, cx), cx))
             .child(row("Region", "Trending, Explore and search results", self.dropdown("dd-region", crate::locale::REGIONS, s.region.clone(), |s, v| s.region = v, cx), cx))
             .child(row("YouTube language", "Titles, dates and YouTube's text", self.dropdown("dd-lang", crate::locale::LANGUAGES, s.language.clone(), |s, v| s.language = v, cx), cx))
-            .child(row("Lock screen on launch", "Ask for the screen lock before opening LiteTube", switch("t2-app-lock", s.app_lock_enabled, |s, v| s.app_lock_enabled = v, cx), cx))
-            .child(row("Auto-backup", "Save a full backup automatically on this schedule", self.choice("t2-backup", &[("off".to_string(), "Off"), ("daily".to_string(), "Daily"), ("weekly".to_string(), "Weekly")], if s.auto_backup_frequency.is_empty() { "off".to_string() } else { s.auto_backup_frequency.clone() }, |s, v| s.auto_backup_frequency = if v == "off" { String::new() } else { v }, cx), cx))
-            .child(row("Linked accounts sync", "Keep subscriptions in step across your devices when signed in", switch("t2-linked-sync", s.linked_auto_sync, |s, v| s.linked_auto_sync = v, cx), cx))
-            .child(row("Media cache size", "How much streamed video to keep cached (0 = default)", self.choice("t2-cache-media", &[(0u32, "Default"), (100, "100 MB"), (500, "500 MB"), (1024, "1 GB")], s.media_cache_size_mb, |s, v| s.media_cache_size_mb = v, cx), cx))
-            .child(row("Artwork cache size", "How much thumbnail artwork to keep cached (0 = default)", self.choice("t2-cache-art", &[(0u32, "Default"), (50, "50 MB"), (200, "200 MB"), (500, "500 MB")], s.artwork_cache_size_mb, |s, v| s.artwork_cache_size_mb = v, cx), cx))
-            .child(row("Bandwidth seeds", "Extra connections that help deliver video faster", self.choice("t2-bandwidth", &[(0u32, "Off"), (1, "1"), (2, "2"), (4, "4")], s.bandwidth_seeds, |s, v| s.bandwidth_seeds = v, cx), cx))
-            .child(row("Read ahead only on unmetered", "Only read ahead on unmetered networks", switch("t2-readahead", s.disk_read_ahead_unmetered_only, |s, v| s.disk_read_ahead_unmetered_only = v, cx), cx))
             .child(row(
                 "Original video titles",
                 "Use the creator's title when you open a video",
@@ -1019,10 +1005,6 @@ impl SettingsPage {
             .child(row("Show quality sizes", "Show size hints in the quality menu", switch("t2-quality-sizes", s.quality_sizes_enabled, |s, v| s.quality_sizes_enabled = v, cx), cx))
             .child(row("Controls show delay", "How long controls stay visible (0 = default)", self.choice("t2-controls-delay", &[(0u32, "Default"), (3000, "3 seconds"), (5000, "5 seconds")], s.controls_show_delay_ms, |s, v| s.controls_show_delay_ms = v, cx), cx))
             .child(row("Seek bar drag", "Drag the seek bar handles to scrub", switch("t2-seek-drag", s.seek_bar_drag, |s, v| s.seek_bar_drag = v, cx), cx))
-            .child(section_title("Gestures and input", cx))
-            .child(section_title("Player buttons", cx))
-            .child(row("Overlay: fullscreen actions", "Show like, save and more actions in fullscreen", switch("t2-ov-fs-actions", s.overlay_fullscreen_actions_enabled, |s, v| s.overlay_fullscreen_actions_enabled = v, cx), cx))
-            .child(section_title("Mini player", cx))
             .child(section_title("Motion and effects", cx))
 
             .child(row("Audio only mode", "", switch("ao", s.audio_only, |s, v| s.audio_only = v, cx), cx))
@@ -1221,9 +1203,6 @@ impl SettingsPage {
                     .child(row("Submit SponsorBlock segments", "Show the submit action in the player menu", switch("t1-sb-submit", s.sb_submit_enabled, |s, v| s.sb_submit_enabled = v, cx), cx))
                     .child(row("DeArrow thumbnails only", "Ignore DeArrow titles; use thumbnails only", switch("t2-dearrow-thumbs-only", s.dearrow_thumbnails_only, |s, v| s.dearrow_thumbnails_only = v, cx), cx))
                     .child(row("DeArrow titles only", "Ignore DeArrow thumbnails; use titles only", switch("t2-dearrow-titles-only", s.dearrow_titles_only, |s, v| s.dearrow_titles_only = v, cx), cx))
-                    .child(row("SponsorBlock skip button style", "Style of the SponsorBlock skip button", self.choice("t2-sb-skip-style", &[("".to_string(), "Default"), ("compact".to_string(), "Compact"), ("full".to_string(), "Full")], s.sb_skip_button_style.clone(), |s, v| s.sb_skip_button_style = v, cx), cx))
-                    .child(row("Animated artwork", "Play animated thumbnails where available", switch("t2-anim-art", s.animated_artwork, |s, v| s.animated_artwork = v, cx), cx))
-                    .child(row("Animated artwork quality", "Quality for animated thumbnails", self.choice("t2-anim-art-q", &[("".to_string(), "Auto"), ("low".to_string(), "Low"), ("high".to_string(), "High")], s.animated_artwork_quality.clone(), |s, v| s.animated_artwork_quality = v, cx), cx))
                     .child(row("Return YouTube Dislike", "", switch("ryd", s.ryd, |s, v| s.ryd = v, cx), cx)),
             )
     }
@@ -1448,35 +1427,22 @@ impl SettingsPage {
                 .child(row("Label paid promotions", "Note videos whose description says they are paid promotions", switch("t1-paid-label", s.paid_promotion_label, |s, v| s.paid_promotion_label = v, cx), cx))
                 .child(row("Private notes", "Private notes, kept on this device", switch("t1-notes", s.notes_enabled, |s, v| s.notes_enabled = v, cx), cx))
                 .child(row("Mark watched from card menu", "“Mark watched” entry on video card menus", switch("t2-card-mark-watched", s.video_card_mark_watched_enabled, |s, v| s.video_card_mark_watched_enabled = v, cx), cx))
-                .child(row("Video card actions", "Save/History entries on video cards", switch("t2-card-actions", s.video_card_actions_enabled, |s, v| s.video_card_actions_enabled = v, cx), cx))
-                .child(row("Video card style", "Style of video cards", self.choice("t2-card-style", &[("standard".to_string(), "Standard"), ("compact".to_string(), "Compact"), ("large".to_string(), "Large")], s.video_card_style.clone(), |s, v| s.video_card_style = v, cx), cx))
                 .child(row("Video title lines", "Maximum lines for card titles (0 = default)", self.choice("t2-title-lines", &[(0u32, "Default"), (1, "1 line"), (2, "2 lines"), (3, "3 lines")], s.video_title_max_lines, |s, v| s.video_title_max_lines = v, cx), cx))
                 .child(row("Hashtags above title", "Hashtags first on the watch page", switch("t2-hashtags-above", s.video_hashtags_above_title, |s, v| s.video_hashtags_above_title = v, cx), cx))
                 .child(row("Comment previews", "Show a preview line under each comment", switch("t2-comments-preview", s.comments_preview_enabled, |s, v| s.comments_preview_enabled = v, cx), cx))
                 .child(row("Comment GIFs", "Play animated GIF comments", switch("t2-comment-gifs", s.comment_gifs_enabled, |s, v| s.comment_gifs_enabled = v, cx), cx))
-                .child(row("Comment GIFs on Wi-Fi only", "", switch("t2-comment-gifs-wifi", s.comment_gifs_wifi_only, |s, v| s.comment_gifs_wifi_only = v, cx), cx))
                 .child(row("Timed comments follow", "comments track the playhead", switch("t2-timed-comments", s.timed_comments_follow, |s, v| s.timed_comments_follow = v, cx), cx))
                 .child(row("Block AI-generated channels", "hide channels on the AI list", switch("t2-ai-block", s.ai_list_block_enabled, |s, v| s.ai_list_block_enabled = v, cx), cx))
                 .child(row("Warn about AI channels", "badge listed channels instead of hiding", switch("t2-ai-warn", s.ai_list_warn_enabled, |s, v| s.ai_list_warn_enabled = v, cx), cx))
-                .child(row("Report AI channels", "", switch("t2-ai-report", s.ai_list_report_enabled, |s, v| s.ai_list_report_enabled = v, cx), cx))
                 .child(row("AI list source", "channel IDs to block/warn", text_field(&self.input("ai_list_source"), 320., cx), cx))
                 .child(row("Watch actions icon only", "narrower action row", switch("t2-watch-icon-only", s.watch_actions_icon_only, |s, v| s.watch_actions_icon_only = v, cx), cx))
-                .child(row("Deep Flow", "a distraction-free viewing session", switch("t2-deep-flow", s.deep_flow_active, |s, v| s.deep_flow_active = v, cx), cx))
-                .child(row("Deep Flow expires after", "0 = never", self.choice("t2-deep-flow-expire", &[(0u32, "Never"), (1, "1 hour"), (4, "4 hours"), (24, "24 hours")], s.deep_flow_expire_hours, |s, v| s.deep_flow_expire_hours = v, cx), cx))
-                .child(row("Deep Flow on search", "searched videos join the session", switch("t2-deep-flow-search", s.deep_flow_on_search, |s, v| s.deep_flow_on_search = v, cx), cx))
-                .child(row("Deep Flow saves history", "", switch("t2-deep-flow-history", s.deep_flow_save_history, |s, v| s.deep_flow_save_history = v, cx), cx))
-                .child(row("Deep Flow scrobbles", "report plays to your account", switch("t2-deep-flow-scrobble", s.deep_flow_scrobble, |s, v| s.deep_flow_scrobble = v, cx), cx))
                 .child(row("DeArrow badge", "marks thumbnails DeArrow replaced", switch("t1-dearrow-badge", s.dearrow_badge_enabled, |s, v| s.dearrow_badge_enabled = v, cx), cx))
                 .child(row("Playlist sort", "default sort for playlist pages", self.choice("t2-playlist-sort", &[("".to_string(), "Playlist order"), ("title".to_string(), "Title"), ("longest".to_string(), "Longest"), ("shortest".to_string(), "Shortest"), ("channel".to_string(), "Channel")], s.playlist_sort_order.clone(), |s, v| s.playlist_sort_order = v, cx), cx))
                 .child(row("Playlist list order", "order of the playlists list", self.choice("t2-playlist-list-order", &[("".to_string(), "Recent"), ("name".to_string(), "Name"), ("count".to_string(), "Most videos")], s.playlist_list_order.clone(), |s, v| s.playlist_list_order = v, cx), cx))
                 .child(row("Compact playlist layout", "rows instead of cards in Library", switch("t2-playlists-compact", s.playlists_compact_layout, |s, v| s.playlists_compact_layout = v, cx), cx))
                 .child(row("Compact playlist cards", "", switch("t2-playlists-compact-cards", s.playlists_compact_cards, |s, v| s.playlists_compact_cards = v, cx), cx))
-                .child(row("Related card style", "Up next card style", self.choice("t2-related-style", &[("".to_string(), "Default"), ("compact".to_string(), "Compact"), ("large".to_string(), "Large")], s.related_card_style.clone(), |s, v| s.related_card_style = v, cx), cx))
-                .child(row("Related collections", "grouped related videos", switch("t2-related-collections", s.show_related_collections, |s, v| s.show_related_collections = v, cx), cx))
                 .child(row("Date format", "", self.choice("t2-date-format", &[("".to_string(), "Default"), ("short".to_string(), "Short"), ("long".to_string(), "Long")], s.date_format_style.clone(), |s, v| s.date_format_style = v, cx), cx))
-                .child(row("Translation server", "caption/track translation via your server", switch("t2-translation-server", s.translation_use_server, |s, v| s.translation_use_server = v, cx), cx))
                 .child(row("Translation server URL", "", text_field(&self.input("translation_url"), 320., cx), cx))
-                .child(row("Translation server type", "", self.choice("t2-translation-type", &[("".to_string(), "Auto"), ("libre".to_string(), "LibreTranslate"), ("custom".to_string(), "Custom")], s.translation_server_type.clone(), |s, v| s.translation_server_type = v, cx), cx))
                 .child(row("Translation API key", "", text_field(&self.input("translation_key"), 320., cx), cx))
                 .child(row("Home title phrases", "Comma-separated phrases for Home titles ()", text_field(&self.input("home_phrases"), 320., cx), cx)))
     }
@@ -1501,24 +1467,16 @@ impl SettingsPage {
             .child(row("Hide unplayable subscriptions", "mark channels whose feed never loads", switch("t1-hide-unplayable", s.hide_unplayable_subscriptions, |s, v| s.hide_unplayable_subscriptions = v, cx), cx))
             .child(row("Check subscriptions every", "0 = 30 minutes", self.choice("t1-subs-interval", &[(0u32, "On open"), (15, "15 min"), (30, "30 min"), (60, "1 hour"), (360, "6 hours")], s.subscription_check_interval_minutes, |s, v| s.subscription_check_interval_minutes = v, cx), cx))
             .child(row("Download new uploads automatically", "", switch("t1-auto-dl-channel", s.channel_auto_download_enabled, |s, v| s.channel_auto_download_enabled = v, cx), cx))
-            .child(row("Subscription groups", "group subscriptions into folders", switch("t2-subs-groups", s.subs_groups_enabled, |s, v| s.subs_groups_enabled = v, cx), cx))
             .child(row("Subscription sort", "", self.choice("t2-subs-sort", &[("".to_string(), "Newest"), ("name".to_string(), "Name"), ("unread".to_string(), "Unread first")], s.subs_sort_mode.clone(), |s, v| s.subs_sort_mode = v, cx), cx))
             .child(row("Refresh subscriptions on startup", "", switch("t2-subs-refresh-startup", s.subs_refresh_on_startup, |s, v| s.subs_refresh_on_startup = v, cx), cx))
             .child(row("Refresh subscriptions when opened", "", switch("t2-subs-refresh-opened", s.subs_refresh_when_opened, |s, v| s.subs_refresh_when_opened = v, cx), cx))
-            .child(row("Ungrouped subscriptions section", "show channels without a group", switch("t2-subs-ungrouped", s.subs_ungrouped_enabled, |s, v| s.subs_ungrouped_enabled = v, cx), cx))
-            .child(row("Full-width subscriptions", "wider cards in the feeds", switch("t2-subs-fullwidth", s.subs_full_width_view, |s, v| s.subs_full_width_view = v, cx), cx))
             .child(row("Community posts chip", "a Posts filter in Subscriptions", switch("t2-subs-posts-chip", s.subs_posts_chip, |s, v| s.subs_posts_chip = v, cx), cx))
             .child(row("Subscriptions search opens global search", "", switch("t2-subs-search-global", s.subs_search_opens_global, |s, v| s.subs_search_opens_global = v, cx), cx))
             .child(row("Show checked video count", "new-video counts per channel", switch("t2-subs-checked-count", s.subs_show_checked_video_count, |s, v| s.subs_show_checked_video_count = v, cx), cx))
-            .child(row("Channel group badges", "", switch("t2-group-badges", s.show_channel_group_badges, |s, v| s.show_channel_group_badges = v, cx), cx))
-            .child(row("Collaborations in subscriptions", "", switch("t2-collabs", s.subscription_collaborations_enabled, |s, v| s.subscription_collaborations_enabled = v, cx), cx))
             .child(row("Auto-download quality", "empty follows Default format", self.choice("t2-auto-dl-quality", &[("".to_string(), "Default format"), ("1080".to_string(), "1080p"), ("720".to_string(), "720p"), ("480".to_string(), "480p"), ("audio".to_string(), "Audio only")], s.channel_auto_download_quality.clone(), |s, v| s.channel_auto_download_quality = v, cx), cx))
             .child(row("Auto-download Shorts from channels", "", switch("t2-auto-dl-shorts", s.channel_auto_download_shorts, |s, v| s.channel_auto_download_shorts = v, cx), cx))
-            .child(row("Auto-download on Wi-Fi only", "", switch("t2-auto-dl-wifi", s.channel_auto_download_wifi_only, |s, v| s.channel_auto_download_wifi_only = v, cx), cx))
             .child(row("Home chips", "topic chips on Home", switch("t2-home-chips", s.home_chips_enabled, |s, v| s.home_chips_enabled = v, cx), cx))
             .child(row("New videos button on Home", "", switch("t2-home-new-btn", s.home_new_videos_button_enabled, |s, v| s.home_new_videos_button_enabled = v, cx), cx))
-            .child(row("Home view mode", "", self.choice("t2-home-view", &[("".to_string(), "Grid"), ("list".to_string(), "List")], s.home_view_mode.clone(), |s, v| s.home_view_mode = v, cx), cx))
-            .child(row("Search as grid", "grid results instead of rows", switch("t2-search-grid", s.search_is_grid_mode, |s, v| s.search_is_grid_mode = v, cx), cx))
             .child(row("Channel watched filter", "hide watched on channel pages", switch("t2-channel-watch-filter", s.channel_watch_filter, |s, v| s.channel_watch_filter = v, cx), cx))
             .child(row("Date display", "", self.choice("t2-date-mode", &[("".to_string(), "Relative"), ("absolute".to_string(), "Absolute")], s.date_display_mode.clone(), |s, v| s.date_display_mode = v, cx), cx))
             .child(row("Refresh Home on reselect", "tapping Home again reloads it", switch("t2-refresh-home", s.refresh_home_on_reselect, |s, v| s.refresh_home_on_reselect = v, cx), cx))
@@ -1627,9 +1585,7 @@ impl SettingsPage {
             .child(row("Download when a video is opened", " (queued in the default format)", switch("t1-dl-opened", s.auto_download_opened_videos, |s, v| s.auto_download_opened_videos = v, cx), cx))
             .child(row("Fragment connections per download", " (0 = 8)", self.choice("t1-dl-threads", &[(0u32, "8"), (1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "16")], s.download_threads, |s, v| s.download_threads = v, cx), cx))
             .child(row("Downloads at once", " (0 = 3)", self.choice("t1-dl-concurrent", &[(0u32, "3"), (1, "1"), (2, "2"), (3, "3"), (5, "5"), (8, "8")], s.concurrent_downloads, |s, v| s.concurrent_downloads = v, cx), cx))
-            .child(row("Download dialog style", "", self.choice("t2-dl-dialog-style", &[("".to_string(), "Menu"), ("dialog".to_string(), "Dialog")], s.download_dialog_style.clone(), |s, v| s.download_dialog_style = v, cx), cx))
             .child(row("Downloads storage card", "used/total space on the Downloads page", switch("t2-dl-storage-card", s.downloads_storage_card, |s, v| s.downloads_storage_card = v, cx), cx))
-            .child(row("Auto-download playlist additions", "new playlist videos download", switch("t2-dl-playlist-add", s.auto_download_playlist_additions, |s, v| s.auto_download_playlist_additions = v, cx), cx))
             .child(row(
                 "yt-dlp",
                 &match &self.ytdlp_version {
