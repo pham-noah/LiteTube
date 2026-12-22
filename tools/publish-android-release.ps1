@@ -1,7 +1,7 @@
 param(
-  [string]$Version = "1.2.4",
+  [string]$Version = "1.2.7",
   [string]$JarPath = "",
-  [string]$ApkPath = "F:\Repos\litetube\Android\LiteTube-Android\app\build\outputs\apk\release\app-release.apk",
+  [string]$ApkPath = "F:\Repos\stream-tube\Android\LiteTube-Android\app\build\outputs\apk\release\app-release.apk",
   [string]$Repo = "pham-noah/LiteTube"
 )
 $ErrorActionPreference = "Stop"
@@ -32,7 +32,7 @@ if (Test-Path $debugKs) {
 }
 
 # 2) stage the release asset
-$dist = "F:\Repos\litetube\dist\$Version"
+$dist = "F:\Repos\stream-tube\dist\$Version"
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $staged = Join-Path $dist "LiteTube-Android-$Version.apk"
 Copy-Item $ApkPath $staged -Force
@@ -42,9 +42,14 @@ Write-Host "Staged: $staged ($size bytes, sha256 $hash)"
 
 # 3) create or update the GitHub release for android-v$Version
 $tag = "android-v$Version"
-$notes = "F:\Repos\litetube\Android\RELEASE_NOTES.md"
+$notes = "F:\Repos\stream-tube\Android\RELEASE_NOTES.md"
+# gh writes "release not found" to stderr when the tag is new; with ErrorActionPreference = Stop
+# PowerShell 5.1 turns that into a terminating error, so probe with it off and check the exit code.
+$ErrorActionPreference = "Continue"
 $existing = gh release view $tag -R $Repo --json tagName 2>$null
-if ($LASTEXITCODE -eq 0) {
+$releaseExists = $LASTEXITCODE -eq 0
+$ErrorActionPreference = "Stop"
+if ($releaseExists) {
   Write-Host "Release $tag exists; uploading/clobbering asset..."
   gh release upload $tag $staged --clobber -R $Repo
   if ($notes -and (Test-Path $notes)) { gh release edit $tag -R $Repo --notes-file $notes }
