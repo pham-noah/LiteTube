@@ -15,6 +15,7 @@
   <a href="https://github.com/pham-noah/LiteTube/releases"><img src="https://img.shields.io/github/downloads/pham-noah/LiteTube/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
   <img src="https://img.shields.io/badge/built%20with-Rust%20%26%20Kotlin-B7410E" alt="Rust and Kotlin">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
+  <a href="https://discord.gg/tz42eZyNtD"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Discord"></a>
 </p>
 
 <h3 align="center">📱 LiteTube for Android is out!</h3>
